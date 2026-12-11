@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ app_name }} - Interactive demo</title>
+  <meta name="description" content="Pick a store, a product family and a date range, and see the forecast rows, totals and a daily chart without writing a query string." />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/demo.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232dd4bf'/%3E%3Cpath d='M8 21l5-6 4 3 7-8' stroke='%23041018' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/">
+        <span class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 17l5-6 4 3 7-9" />
+            <path d="M4 21h16" />
+          </svg>
+        </span>
+        Store Sales API
+        <span class="version-chip">v{{ version }}</span>
+      </a>
+      <div class="nav-links">
+        <a href="/">Overview</a>
+        <a href="#chart-panel">Chart</a>
+        <a href="#rows-panel">Rows</a>
+        <a href="/redoc">Reference</a>
+      </div>
+      <a class="btn btn-primary nav-cta" href="/docs">API docs</a>
+    </div>
+  </nav>
+
+  <main class="wrap demo-main">
+    <header class="demo-head">
+      <span class="eyebrow"><span class="dot"></span> Interactive demo &middot; no query strings to type</span>
+      <h1>Pick a store and a family.<br /><span>See the numbers.</span></h1>
+      <p class="lede">
+        Choose from the lists below and the page calls the same API the dashboard uses.
+        You get the summary, the rows and a daily chart, plus the exact URL behind the
+        result so you can reuse it in Power BI or a Python script.
+      </p>
+    </header>
+
+    <section class="panel controls-panel" aria-labelledby="controls-title">
+      <div class="panel-head">
+        <h2 id="controls-title">Filters</h2>
+        <span class="panel-note" id="window-note">Loading the forecast window&hellip;</span>
+      </div>
+
+      <form id="filter-form" class="filter-grid" autocomplete="off">
+        <div class="field">
+          <label for="store">Store</label>
+          <select id="store" name="store">
+            <option value="">All stores</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="family">Product family</label>
+          <select id="family" name="family">
+            <option value="">All families</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="start_date">Start date</label>
+          <input id="start_date" name="start_date" type="date" />
+        </div>
+
+        <div class="field">
+          <label for="end_date">End date</label>
+          <input id="end_date" name="end_date" type="date" />
+        </div>
+
+        <div class="field field-narrow">
+          <label for="limit">Row limit</label>
+          <input id="limit" name="limit" type="number" min="1" max="5000" step="10" value="50" />
+        </div>
+
+        <div class="field field-actions">
+          <button class="btn btn-primary" type="submit" id="run">Show results</button>
+          <button class="btn btn-ghost" type="button" id="reset">Reset</button>
+        </div>
+      </form>
+
+      <p class="form-hint">
+        The forecast covers {{ forecast_window }}. Dates outside that window return no rows.
+      </p>
+      <p class="form-error" id="error" role="alert" hidden></p>
+    </section>
+
+    <section class="summary-grid" id="summary" aria-live="polite">
+      <div class="stat">
+        <div class="stat-label">Rows in selection</div>
+        <div class="stat-value" id="sum-rows">&mdash;</div>
+        <div class="stat-sub" id="sum-rows-sub">waiting for a filter</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Total sales</div>
+        <div class="stat-value" id="sum-total">&mdash;</div>
+        <div class="stat-sub">units, whole selection</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Average daily sales</div>
+        <div class="stat-value" id="sum-average">&mdash;</div>
+        <div class="stat-sub" id="sum-window">&mdash;</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Stores &middot; families</div>
+        <div class="stat-value" id="sum-scope">&mdash;</div>
+        <div class="stat-sub" id="sum-page">&mdash;</div>
+      </div>
+    </section>
+
+    <section class="panel chart-panel" id="chart-panel" aria-labelledby="chart-title">
+      <div class="panel-head">
+        <h2 id="chart-title">Daily totals</h2>
+        <span class="panel-note" id="chart-note">Sales per day for the same filters</span>
+      </div>
+      <div class="chart-box" id="chart">
+        <p class="placeholder">Run a filter to draw the chart.</p>
+      </div>
+    </section>
+
+    <section class="panel table-panel" id="rows-panel" aria-labelledby="rows-title">
+      <div class="panel-head">
+        <h2 id="rows-title">Rows</h2>
+        <span class="panel-note" id="rows-note">Newest first page of the filtered forecast</span>
+      </div>
+      <div class="table-wrap">
+        <table id="rows-table">
+          <thead>
+            <tr><th>Date</th><th>Store</th><th>Family</th><th class="num">Sales</th></tr>
+          </thead>
+          <tbody id="rows-body">
+            <tr><td colspan="4" class="empty">Run a filter to load rows.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel url-panel" aria-labelledby="url-title">
+      <div class="panel-head">
+        <h2 id="url-title">The API URL behind this result</h2>
+        <span class="panel-note">Reuse it in Power BI, Python or a browser</span>
+      </div>
+      <div class="url-row">
+        <code id="api-url">/api/v1/forecast</code>
+        <button class="btn btn-primary" type="button" id="copy">Copy API URL</button>
+      </div>
+      <p class="copy-status" id="copy-status" aria-live="polite"></p>
+      <p class="form-hint">
+        Power BI: <strong>Get data &rarr; Web</strong> and paste the URL. Python:
+        <code>requests.get(url).json()["data"]</code>. The same filters work on
+        <code>/api/v1/forecast/daily</code>, <code>/api/v1/forecast/breakdown</code> and
+        <code>/api/v1/forecast/export</code> (CSV).
+      </p>
+    </section>
+
+    <footer class="demo-foot">
+      <span>{{ app_name }} v{{ version }} &middot; Corporacion Favorita store sales</span>
+      <span>
+        <a href="/docs">Swagger UI</a> &middot;
+        <a href="/redoc">ReDoc</a> &middot;
+        <a href="/openapi.json">OpenAPI</a> &middot;
+        <a href="/">Overview</a>
+      </span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var API = "/api/v1";
+      var form = document.getElementById("filter-form");
+      var storeSelect = document.getElementById("store");
+      var familySelect = document.getElementById("family");
+      var startInput = document.getElementById("start_date");
+      var endInput = document.getElementById("end_date");
+      var limitInput = document.getElementById("limit");
+      var errorBox = document.getElementById("error");
+      var runButton = document.getElementById("run");
+      var apiUrlCode = document.getElementById("api-url");
+      var copyButton = document.getElementById("copy");
+      var copyStatus = document.getElementById("copy-status");
+      var chartBox = document.getElementById("chart");
+      var rowsBody = document.getElementById("rows-body");
+      var defaults = { store: "1", family: "GROCERY I", start: null, end: null, limit: "50" };
+
+      function number(value, digits) {
+        if (value === null || value === undefined) return "—";
+        return Number(value).toLocaleString("en-US", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      }
+
+      function showError(message) {
+        if (!message) {
+          errorBox.hidden = true;
+          errorBox.textContent = "";
+          return;
+        }
+        errorBox.hidden = false;
+        errorBox.textContent = message;
+      }
+
+      async function getJSON(url) {
+        var response = await fetch(url, { headers: { Accept: "application/json" } });
+        var body = null;
+        try {
+          body = await response.json();
+        } catch (err) {
+          body = null;
+        }
+        if (!response.ok) {
+          var detail = body && body.error ? body.error.message : "Request failed (" + response.status + ").";
+          if (body && body.error && body.error.details && body.error.details.unknown) {
+            detail += " Unknown: " + body.error.details.unknown.join(", ") + ".";
+          }
+          throw new Error(detail);
+        }
+        return body;
+      }
+
+      function fillSelect(select, items) {
+        items.forEach(function (item) {
+          var option = document.createElement("option");
+          option.value = item.value;
+          option.textContent = item.label;
+          select.appendChild(option);
+        });
+      }
+
+      async function loadOptions() {
+        try {
+          var results = await Promise.all([
+            getJSON(API + "/meta/stores"),
+            getJSON(API + "/meta/families"),
+            getJSON(API + "/meta/overview")
+          ]);
+          var stores = results[0].map(function (store) {
+            return {
+              value: String(store.store_nbr),
+              label: "Store " + store.store_nbr + " · " + store.city + " · type " + store.store_type
+            };
+          });
+          var families = results[1].map(function (name) {
+            return { value: name, label: name };
+          });
+          var overview = results[2];
+          var window = overview.forecast_window;
+
+          fillSelect(storeSelect, stores);
+          fillSelect(familySelect, families);
+
+          if (window && window.start) {
+            defaults.start = window.start;
+            defaults.end = window.end;
+            startInput.min = window.start;
+            startInput.max = window.end;
+            endInput.min = window.start;
+            endInput.max = window.end;
+            startInput.value = window.start;
+            endInput.value = window.end;
+            document.getElementById("window-note").textContent =
+              "Forecast window: " + window.start + " to " + window.end + " (" + window.days + " days)";
+          } else {
+            document.getElementById("window-note").textContent = "Forecast window unknown";
+          }
+
+          storeSelect.value = defaults.store;
+          familySelect.value = defaults.family;
+          limitInput.value = defaults.limit;
+
+          await run();
+        } catch (err) {
+          showError(err.message);
+        }
+      }
+
+      function currentParams() {
+        var params = new URLSearchParams();
+        if (storeSelect.value) params.set("store_nbr", storeSelect.value);
+        if (familySelect.value) params.set("family", familySelect.value);
+        if (startInput.value) params.set("start_date", startInput.value);
+        if (endInput.value) params.set("end_date", endInput.value);
+        return params;
+      }
+
+      function absoluteUrl(path, params) {
+        var query = params.toString();
+        return window.location.origin + path + (query ? "?" + query : "");
+      }
+
+      function renderSummary(summary, page, rowsUrl) {
+        document.getElementById("sum-rows").textContent = number(summary.rows, 0);
+        document.getElementById("sum-rows-sub").textContent =
+          summary.window && summary.window.start
+            ? summary.window.start + " to " + summary.window.end
+            : "no rows in this range";
+        document.getElementById("sum-total").textContent = number(summary.total_sales, 2);
+        document.getElementById("sum-average").textContent = number(summary.average_daily_sales, 2);
+        document.getElementById("sum-window").textContent =
+          summary.window && summary.window.days
+            ? "over " + summary.window.days + " days"
+            : "no days in this range";
+        document.getElementById("sum-scope").textContent = summary.stores + " · " + summary.families;
+        document.getElementById("sum-page").textContent =
+          "showing " + page.returned + " of " + page.total + " rows";
+        apiUrlCode.textContent = rowsUrl;
+      }
+
+      function renderRows(rows) {
+        rowsBody.innerHTML = "";
+        if (!rows.length) {
+          var empty = document.createElement("tr");
+          var cell = document.createElement("td");
+          cell.colSpan = 4;
+          cell.className = "empty";
+          cell.textContent = "No rows match these filters.";
+          empty.appendChild(cell);
+          rowsBody.appendChild(empty);
+          return;
+        }
+        var fragment = document.createDocumentFragment();
+        rows.forEach(function (row) {
+          var tr = document.createElement("tr");
+          var date = document.createElement("td");
+          date.textContent = row.date;
+          var store = document.createElement("td");
+          store.textContent = row.store_nbr;
+          var family = document.createElement("td");
+          family.textContent = row.family;
+          var sales = document.createElement("td");
+          sales.className = "num";
+          sales.textContent = number(row.sales, 2);
+          tr.appendChild(date);
+          tr.appendChild(store);
+          tr.appendChild(family);
+          tr.appendChild(sales);
+          fragment.appendChild(tr);
+        });
+        rowsBody.appendChild(fragment);
+      }
+
+      function renderChart(points) {
+        if (!points || !points.length) {
+          chartBox.innerHTML = '<p class="placeholder">No daily totals for this selection.</p>';
+          return;
+        }
+
+        var boxWidth = chartBox.clientWidth || 760;
+        var width = Math.max(320, Math.min(760, boxWidth));
+        var height = width < 520 ? 230 : 280;
+        var padLeft = width < 520 ? 48 : 62;
+        var padRight = width < 520 ? 10 : 18;
+        var padTop = 18;
+        var padBottom = 34;
+        var plotWidth = width - padLeft - padRight;
+        var plotHeight = height - padTop - padBottom;
+        var values = points.map(function (point) { return Number(point.sales); });
+        var max = Math.max.apply(null, values);
+        var min = Math.min.apply(null, values);
+        if (max === min) { max = min + 1; }
+        var span = max - min;
+        var stepX = points.length > 1 ? plotWidth / (points.length - 1) : 0;
+
+        function x(index) { return padLeft + stepX * index; }
+        function y(value) { return padTop + plotHeight - ((value - min) / span) * plotHeight; }
+
+        var line = "";
+        var area = "";
+        points.forEach(function (point, index) {
+          var command = (index === 0 ? "M" : "L") + x(index).toFixed(2) + " " + y(Number(point.sales)).toFixed(2);
+          line += command + " ";
+        });
+        area = line + "L" + x(points.length - 1).toFixed(2) + " " + (padTop + plotHeight) +
+          " L" + x(0).toFixed(2) + " " + (padTop + plotHeight) + " Z";
+
+        var grid = "";
+        var ticks = 4;
+        for (var i = 0; i <= ticks; i += 1) {
+          var value = min + (span / ticks) * i;
+          var gy = y(value);
+          grid += '<line class="grid-line" x1="' + padLeft + '" y1="' + gy.toFixed(2) +
+            '" x2="' + (width - padRight) + '" y2="' + gy.toFixed(2) + '" />';
+          grid += '<text class="axis-label" x="' + (padLeft - 10) + '" y="' + (gy + 4).toFixed(2) +
+            '" text-anchor="end">' + number(value, 0) + "</text>";
+        }
+
+        var dots = "";
+        var labelEvery = Math.ceil(points.length / 6);
+        points.forEach(function (point, index) {
+          var cx = x(index);
+          var cy = y(Number(point.sales));
+          if (points.length <= 31) {
+            dots += '<circle class="point" cx="' + cx.toFixed(2) + '" cy="' + cy.toFixed(2) + '" r="3.2" />';
+          }
+          if (index % labelEvery === 0 || index === points.length - 1) {
+            var label = String(point.date).slice(5);
+            var anchor = index === 0 ? "start" : (index === points.length - 1 ? "end" : "middle");
+            dots += '<text class="axis-label" x="' + cx.toFixed(2) + '" y="' + (height - 12) +
+              '" text-anchor="' + anchor + '">' + label + "</text>";
+          }
+        });
+
+        chartBox.innerHTML =
+          '<svg class="chart-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Daily forecast totals">' +
+          grid +
+          '<path class="chart-area" d="' + area.trim() + '" />' +
+          '<path class="chart-line" d="' + line.trim() + '" />' +
+          dots +
+          "</svg>";
+        document.getElementById("chart-note").textContent =
+          points.length + " days, " + number(min, 0) + " to " + number(max, 0) + " units per day";
+      }
+
+      async function run() {
+        showError("");
+        copyStatus.textContent = "";
+        runButton.disabled = true;
+        runButton.textContent = "Loading…";
+
+        try {
+          var params = currentParams();
+          var rowsParams = new URLSearchParams(params.toString());
+          rowsParams.set("limit", limitInput.value || "50");
+
+          var results = await Promise.all([
+            getJSON(API + "/forecast?" + rowsParams.toString()),
+            getJSON(API + "/forecast/daily?" + params.toString())
+          ]);
+          var forecast = results[0];
+          var daily = results[1];
+
+          lastDaily = daily;
+          renderSummary(forecast.summary, forecast.page, absoluteUrl(API + "/forecast", rowsParams));
+          renderRows(forecast.data);
+          renderChart(daily.data);
+          document.getElementById("rows-note").textContent =
+            forecast.page.returned + " of " + forecast.page.total + " rows, sorted by date";
+        } catch (err) {
+          showError(err.message);
+        } finally {
+          runButton.disabled = false;
+          runButton.textContent = "Show results";
+        }
+      }
+
+      async function copyUrl() {
+        var text = apiUrlCode.textContent;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            var range = document.createRange();
+            range.selectNodeContents(apiUrlCode);
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.execCommand("copy");
+            selection.removeAllRanges();
+          }
+          copyStatus.textContent = "Copied. Paste it in Power BI or Python.";
+        } catch (err) {
+          copyStatus.textContent = "Copy blocked by the browser. Select the URL above and copy it by hand.";
+        }
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        run();
+      });
+      copyButton.addEventListener("click", copyUrl);
+      document.getElementById("reset").addEventListener("click", function () {
+        storeSelect.value = defaults.store;
+        familySelect.value = defaults.family;
+        startInput.value = defaults.start || "";
+        endInput.value = defaults.end || "";
+        limitInput.value = defaults.limit;
+        run();
+      });
+
+      var lastDaily = null;
+      var resizeTimer = null;
+      window.addEventListener("resize", function () {
+        if (!lastDaily) return;
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(function () {
+          renderChart(lastDaily.data);
+        }, 150);
+      });
+
+      loadOptions();
+    })();
+  </script>
+</body>
+</html>

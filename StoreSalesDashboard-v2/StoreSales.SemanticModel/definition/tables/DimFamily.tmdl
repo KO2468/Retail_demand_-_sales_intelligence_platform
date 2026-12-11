@@ -1,0 +1,23 @@
+table DimFamily
+	lineageTag: 05f33c5c-da9b-54d1-a11b-3eea0bf66f9f
+
+	column family
+		dataType: string
+		lineageTag: aae8cb00-fc6f-599f-accd-2fbe2bdd03b4
+		summarizeBy: none
+		sourceColumn: family
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimFamily = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\train.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Families = Table.Distinct(Table.SelectColumns(Promoted, {"family"})),
+				    Typed = Table.TransformColumnTypes(Families, {{"family", type text}}),
+				    Sorted = Table.Sort(Typed, {{"family", Order.Ascending}})
+				in
+				    Sorted
+

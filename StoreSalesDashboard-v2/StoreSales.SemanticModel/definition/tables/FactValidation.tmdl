@@ -1,0 +1,102 @@
+table FactValidation
+	lineageTag: 166ae336-921b-54dd-ae22-2c8950ee52cc
+
+	measure 'Holdout Actual Sales' = SUM(FactValidation[actual_sales])
+		formatString: #,0
+		lineageTag: d27fe35f-e6b1-5dd0-a582-490882420be1
+
+	measure 'Holdout Predicted Sales' = SUM(FactValidation[predicted_sales])
+		formatString: #,0
+		lineageTag: 898793df-eacf-55e3-bd85-0c44cf78bbb0
+
+	measure 'Holdout MAE' = AVERAGE(FactValidation[absolute_error])
+		formatString: #,0.00
+		lineageTag: ce0c8685-1297-517a-af74-6681183fe071
+
+	measure 'Holdout RMSLE' = SQRT(AVERAGEX(FactValidation, (LN(1 + FactValidation[predicted_sales]) - LN(1 + FactValidation[actual_sales])) ^ 2))
+		formatString: 0.0000
+		lineageTag: 553164f8-5501-5ca6-9ee0-c13b6ada5a86
+
+	measure 'Forecast Bias %' = DIVIDE([Holdout Predicted Sales] - [Holdout Actual Sales], [Holdout Actual Sales])
+		formatString: 0.0%
+		lineageTag: eb5188cd-eb05-5f80-9516-6c2e2b728d89
+
+	measure 'Holdout Zero-Actual Rows' = CALCULATE(COUNTROWS(FactValidation), FactValidation[actual_sales] = 0)
+		formatString: #,0
+		lineageTag: fed8709c-b34c-5ee7-84c4-46154844c86c
+
+	column validation_id
+		dataType: int64
+		formatString: 0
+		lineageTag: b2b7c3dc-317f-56af-bd49-bd35b65a4f19
+		summarizeBy: none
+		sourceColumn: validation_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column store_nbr
+		dataType: int64
+		formatString: 0
+		lineageTag: abe04de1-95b7-565d-8fbc-876d59e71adb
+		summarizeBy: none
+		sourceColumn: store_nbr
+
+		annotation SummarizationSetBy = Automatic
+
+	column family
+		dataType: string
+		lineageTag: aae8cb00-fc6f-599f-accd-2fbe2bdd03b4
+		summarizeBy: none
+		sourceColumn: family
+
+		annotation SummarizationSetBy = Automatic
+
+	column actual_sales
+		dataType: double
+		formatString: #,0.00
+		lineageTag: f4348f67-37e4-5659-a735-2cc2ae2b3bfd
+		summarizeBy: sum
+		sourceColumn: actual_sales
+
+		annotation SummarizationSetBy = Automatic
+
+	column predicted_sales
+		dataType: double
+		formatString: #,0.00
+		lineageTag: eea4ad0a-2e55-5f78-ac21-db359bccafc8
+		summarizeBy: sum
+		sourceColumn: predicted_sales
+
+		annotation SummarizationSetBy = Automatic
+
+	column absolute_error
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 7ed463a9-d14b-59f4-ab55-50c9831721b0
+		summarizeBy: sum
+		sourceColumn: absolute_error
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactValidation = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\validation_actual_vs_predicted.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"actual_sales", type number}, {"predicted_sales", type number}, {"absolute_error", type number}}),
+				    Renamed = Table.RenameColumns(Typed, {{"id", "validation_id"}})
+				in
+				    Renamed
+

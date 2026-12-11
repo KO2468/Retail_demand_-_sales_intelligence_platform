@@ -1,0 +1,140 @@
+Store Sales Intelligence - Power Query (M) queries
+======================================================================
+
+Parameter: ProjectFolder (Text) = the folder that contains cleaned\ and reports\
+
+--- DataCleaningReport ------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\data_cleaning_report.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"Check", type text}, {"Action", type text}, {"Result", type text}})
+in
+    Typed
+
+--- DimDate -----------------------------------------------------
+let
+    StartDate = #date(2013, 1, 1),
+    EndDate = #date(2017, 12, 31),
+    DateList = List.Dates(StartDate, Duration.Days(EndDate - StartDate) + 1, #duration(1, 0, 0, 0)),
+    ToTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"Date"}, null, ExtraValues.Error),
+    TypedDate = Table.TransformColumnTypes(ToTable, {{"Date", type date}}),
+    AddYear = Table.AddColumn(TypedDate, "Year", each Date.Year([Date]), Int64.Type),
+    AddQuarter = Table.AddColumn(AddYear, "Quarter", each Date.QuarterOfYear([Date]), Int64.Type),
+    AddQuarterName = Table.AddColumn(AddQuarter, "QuarterName", each "Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+    AddMonthNumber = Table.AddColumn(AddQuarterName, "MonthNumber", each Date.Month([Date]), Int64.Type),
+    AddMonthName = Table.AddColumn(AddMonthNumber, "MonthName", each Date.ToText([Date], "MMMM", "en-US"), type text),
+    AddMonthShort = Table.AddColumn(AddMonthName, "MonthShort", each Date.ToText([Date], "MMM", "en-US"), type text),
+    AddMonthYear = Table.AddColumn(AddMonthShort, "MonthYear", each Date.ToText([Date], "MMM yyyy", "en-US"), type text),
+    AddMonthYearSort = Table.AddColumn(AddMonthYear, "MonthYearSort", each Date.Year([Date]) * 100 + Date.Month([Date]), Int64.Type),
+    AddDayOfMonth = Table.AddColumn(AddMonthYearSort, "DayOfMonth", each Date.Day([Date]), Int64.Type),
+    AddDayName = Table.AddColumn(AddDayOfMonth, "DayName", each Date.ToText([Date], "dddd", "en-US"), type text),
+    AddDayShort = Table.AddColumn(AddDayName, "DayShort", each Date.ToText([Date], "ddd", "en-US"), type text),
+    AddDayOfWeek = Table.AddColumn(AddDayShort, "DayOfWeekNumber", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+    AddWeekOfYear = Table.AddColumn(AddDayOfWeek, "WeekOfYear", each Date.WeekOfYear([Date], Day.Monday), Int64.Type),
+    AddIsWeekend = Table.AddColumn(AddWeekOfYear, "IsWeekend", each Date.DayOfWeek([Date], Day.Monday) >= 5, type logical),
+    AddDateKey = Table.AddColumn(AddIsWeekend, "DateKey", each Date.Year([Date]) * 10000 + Date.Month([Date]) * 100 + Date.Day([Date]), Int64.Type),
+    Holidays = Csv.Document(File.Contents(ProjectFolder & "\cleaned\holidays_events.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    HolidaysPromoted = Table.PromoteHeaders(Holidays, [PromoteAllScalars = true]),
+    HolidaysTyped = Table.TransformColumnTypes(HolidaysPromoted, {{"date", type date}, {"type", type text}, {"locale", type text}, {"description", type text}}),
+    HolidaysInRange = Table.SelectRows(HolidaysTyped, each [date] >= StartDate and [date] <= EndDate),
+    HolidaysGrouped = Table.Group(HolidaysInRange, {"date"}, {{"HolidayType", each List.First(List.Distinct(List.Select([type], each _ <> "Work Day"))), type text}, {"HolidayTypes", each Text.Combine(List.Distinct([type]), ", "), type text}, {"HolidayDescriptions", each Text.Combine(List.Distinct([description]), "; "), type text}}),
+    Merged = Table.NestedJoin(AddDateKey, {"Date"}, HolidaysGrouped, {"date"}, "Holiday", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Merged, "Holiday", {"HolidayType", "HolidayTypes", "HolidayDescriptions"}, {"HolidayType", "HolidayTypes", "HolidayDescriptions"}),
+    AddIsHoliday = Table.AddColumn(Expanded, "IsHoliday", each [HolidayType] <> null, type logical)
+in
+    AddIsHoliday
+
+--- DimFamily ---------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\train.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Families = Table.Distinct(Table.SelectColumns(Promoted, {"family"})),
+    Typed = Table.TransformColumnTypes(Families, {{"family", type text}}),
+    Sorted = Table.Sort(Typed, {{"family", Order.Ascending}})
+in
+    Sorted
+
+--- DimStore ----------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\stores.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"store_nbr", Int64.Type}, {"city", type text}, {"state", type text}, {"type", type text}, {"cluster", Int64.Type}}),
+    Renamed = Table.RenameColumns(Typed, {{"type", "store_type"}}),
+    AddLabel = Table.AddColumn(Renamed, "store_label", each "S" & Text.PadStart(Text.From([store_nbr]), 3, "0") & " - " & [city], type text),
+    Sorted = Table.Sort(AddLabel, {{"store_nbr", Order.Ascending}})
+in
+    Sorted
+
+--- FactForecast ------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\forecast.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"sales", type number}}),
+    Renamed = Table.RenameColumns(Typed, {{"id", "forecast_id"}, {"sales", "forecast_sales"}})
+in
+    Renamed
+
+--- FactOil -----------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\oil.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"dcoilwtico", type number}})
+in
+    Typed
+
+--- FactSales ---------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\train.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"sales", type number}, {"onpromotion", Int64.Type}}),
+    Renamed = Table.RenameColumns(Typed, {{"id", "sales_id"}}),
+    AddFlag = Table.AddColumn(Renamed, "is_promotion", each [onpromotion] > 0, type logical)
+in
+    AddFlag
+
+--- FactTransactions --------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\transactions.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"store_nbr", Int64.Type}, {"transactions", Int64.Type}})
+in
+    Typed
+
+--- FactValidation ----------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\validation_actual_vs_predicted.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"actual_sales", type number}, {"predicted_sales", type number}, {"absolute_error", type number}}),
+    Renamed = Table.RenameColumns(Typed, {{"id", "validation_id"}})
+in
+    Renamed
+
+--- FeatureImportance -------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\feature_importance.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"Feature", type text}, {"Gain Importance", type number}, {"Split Importance", type number}}),
+    Renamed = Table.RenameColumns(Typed, {{"Gain Importance", "GainImportance"}, {"Split Importance", "SplitImportance"}}),
+    Sorted = Table.Sort(Renamed, {{"GainImportance", Order.Descending}})
+in
+    Sorted
+
+--- Holidays ----------------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\holidays_events.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"type", type text}, {"locale", type text}, {"locale_name", type text}, {"description", type text}, {"transferred", type logical}}),
+    InRange = Table.SelectRows(Typed, each [date] >= #date(2013, 1, 1) and [date] <= #date(2017, 12, 31)),
+    Renamed = Table.RenameColumns(InRange, {{"type", "holiday_type"}, {"locale", "holiday_locale"}, {"transferred", "is_transferred"}}),
+    Sorted = Table.Sort(Renamed, {{"date", Order.Ascending}})
+in
+    Sorted
+
+--- ModelEvaluation ---------------------------------------------
+let
+    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\model_evaluation.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"Model", type text}, {"MAE", type number}, {"RMSE", type number}, {"RMSLE", type number}, {"Improvement vs baseline (%)", type number}}),
+    Renamed = Table.RenameColumns(Typed, {{"Improvement vs baseline (%)", "ImprovementPct"}})
+in
+    Renamed

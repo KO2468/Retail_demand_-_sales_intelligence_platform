@@ -1,0 +1,140 @@
+Store Sales Intelligence - DAX measures
+======================================================================
+
+--- FactForecast ------------------------------------------------
+Total Forecast Sales =
+    SUM(FactForecast[forecast_sales])
+
+Forecast Days =
+    DISTINCTCOUNT(FactForecast[date])
+
+Forecast per Day =
+    DIVIDE([Total Forecast Sales], [Forecast Days])
+
+Forecast Window =
+    FORMAT(MIN(FactForecast[date]), "dd mmm") & " - " & FORMAT(MAX(FactForecast[date]), "dd mmm yyyy")
+
+Forecast vs Last 16 Days % =
+    DIVIDE([Total Forecast Sales] - [Last 16 Days Sales], [Last 16 Days Sales])
+
+--- FactOil -----------------------------------------------------
+Oil Price Avg =
+    AVERAGE(FactOil[dcoilwtico])
+
+--- FactSales ---------------------------------------------------
+Total Sales =
+    SUM(FactSales[sales])
+
+Avg Daily Sales =
+    AVERAGEX(VALUES(DimDate[Date]), [Total Sales])
+
+Sales LY =
+    CALCULATE([Total Sales], SAMEPERIODLASTYEAR(DimDate[Date]))
+
+Sales YoY % =
+    DIVIDE([Total Sales] - [Sales LY], [Sales LY])
+
+Sales YTD =
+    TOTALYTD([Total Sales], DimDate[Date])
+
+Transactions =
+    SUM(FactTransactions[transactions])
+
+Sales per Transaction =
+    DIVIDE([Total Sales], [Transactions])
+
+Store Count =
+    DISTINCTCOUNT(FactSales[store_nbr])
+
+Family Count =
+    DISTINCTCOUNT(FactSales[family])
+
+Data From =
+    FORMAT(MIN(FactSales[date]), "mmm yyyy")
+
+Data To =
+    FORMAT(MAX(FactSales[date]), "mmm yyyy")
+
+Data Coverage =
+    [Data From] & " - " & [Data To]
+
+Promo Sales =
+    CALCULATE([Total Sales], FactSales[is_promotion] = TRUE())
+
+Non-Promo Sales =
+    CALCULATE([Total Sales], FactSales[is_promotion] = FALSE())
+
+Promo Share % =
+    DIVIDE([Promo Sales], [Total Sales])
+
+Avg Sales Promo Day =
+    CALCULATE(AVERAGE(FactSales[sales]), FactSales[is_promotion] = TRUE())
+
+Avg Sales Non-Promo Day =
+    CALCULATE(AVERAGE(FactSales[sales]), FactSales[is_promotion] = FALSE())
+
+Promo Uplift % =
+    DIVIDE([Avg Sales Promo Day] - [Avg Sales Non-Promo Day], [Avg Sales Non-Promo Day])
+
+Holiday Sales =
+    CALCULATE([Total Sales], DimDate[IsHoliday] = TRUE())
+
+Holiday Share % =
+    DIVIDE([Holiday Sales], [Total Sales])
+
+Avg Daily Sales Holiday =
+    CALCULATE([Avg Daily Sales], DimDate[IsHoliday] = TRUE())
+
+Avg Daily Sales Non-Holiday =
+    CALCULATE([Avg Daily Sales], DimDate[IsHoliday] = FALSE())
+
+Holiday Effect % =
+    DIVIDE([Avg Daily Sales Holiday] - [Avg Daily Sales Non-Holiday], [Avg Daily Sales Non-Holiday])
+
+Sales Rank Store =
+    RANKX(ALL(DimStore[store_label]), [Total Sales], , DESC, DENSE)
+
+Sales Rank Family =
+    RANKX(ALL(DimFamily[family]), [Total Sales], , DESC, DENSE)
+
+Last 16 Days Sales =
+    CALCULATE([Total Sales], DATESINPERIOD(DimDate[Date], MAX(FactSales[date]), -16, DAY))
+
+--- FactValidation ----------------------------------------------
+Holdout Actual Sales =
+    SUM(FactValidation[actual_sales])
+
+Holdout Predicted Sales =
+    SUM(FactValidation[predicted_sales])
+
+Holdout MAE =
+    AVERAGE(FactValidation[absolute_error])
+
+Holdout RMSLE =
+    SQRT(AVERAGEX(FactValidation, (LN(1 + FactValidation[predicted_sales]) - LN(1 + FactValidation[actual_sales])) ^ 2))
+
+Forecast Bias % =
+    DIVIDE([Holdout Predicted Sales] - [Holdout Actual Sales], [Holdout Actual Sales])
+
+Holdout Zero-Actual Rows =
+    CALCULATE(COUNTROWS(FactValidation), FactValidation[actual_sales] = 0)
+
+--- Holidays ----------------------------------------------------
+Holiday Days =
+    DISTINCTCOUNT(Holidays[date])
+
+--- ModelEvaluation ---------------------------------------------
+Model Count =
+    COUNTROWS(ModelEvaluation)
+
+Best RMSLE =
+    MIN(ModelEvaluation[RMSLE])
+
+Best Model =
+    VAR bestValue = MIN(ModelEvaluation[RMSLE]) RETURN CALCULATE(SELECTEDVALUE(ModelEvaluation[Model]), ModelEvaluation[RMSLE] = bestValue)
+
+Baseline RMSLE =
+    MINX(FILTER(ModelEvaluation, CONTAINSSTRING(ModelEvaluation[Model], "Baseline")), ModelEvaluation[RMSLE])
+
+RMSLE Improvement % =
+    DIVIDE([Baseline RMSLE] - [Best RMSLE], [Baseline RMSLE])

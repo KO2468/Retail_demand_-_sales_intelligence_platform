@@ -1,0 +1,66 @@
+table DimStore
+	lineageTag: d4aff832-fe37-50e7-855e-fd0b5a9516cc
+
+	column store_nbr
+		dataType: int64
+		formatString: 0
+		lineageTag: abe04de1-95b7-565d-8fbc-876d59e71adb
+		summarizeBy: none
+		sourceColumn: store_nbr
+
+		annotation SummarizationSetBy = Automatic
+
+	column store_label
+		dataType: string
+		lineageTag: 33d6cd63-7f18-50b8-8f5f-3a47f758555b
+		summarizeBy: none
+		sourceColumn: store_label
+
+		annotation SummarizationSetBy = Automatic
+
+	column city
+		dataType: string
+		lineageTag: ba14e70c-9be7-5a72-868d-080c4f43fcea
+		summarizeBy: none
+		sourceColumn: city
+
+		annotation SummarizationSetBy = Automatic
+
+	column state
+		dataType: string
+		lineageTag: 796ed4e0-abbf-500d-81ed-9370da413459
+		summarizeBy: none
+		sourceColumn: state
+
+		annotation SummarizationSetBy = Automatic
+
+	column store_type
+		dataType: string
+		lineageTag: 735accab-0b61-5c08-bf34-538d9a8197d4
+		summarizeBy: none
+		sourceColumn: store_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column cluster
+		dataType: int64
+		formatString: 0
+		lineageTag: c6b76d34-ffaa-5cf5-8146-ad999c45a965
+		summarizeBy: none
+		sourceColumn: cluster
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimStore = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\stores.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"store_nbr", Int64.Type}, {"city", type text}, {"state", type text}, {"type", type text}, {"cluster", Int64.Type}}),
+				    Renamed = Table.RenameColumns(Typed, {{"type", "store_type"}}),
+				    AddLabel = Table.AddColumn(Renamed, "store_label", each "S" & Text.PadStart(Text.From([store_nbr]), 3, "0") & " - " & [city], type text),
+				    Sorted = Table.Sort(AddLabel, {{"store_nbr", Order.Ascending}})
+				in
+				    Sorted
+

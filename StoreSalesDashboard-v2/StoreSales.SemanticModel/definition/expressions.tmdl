@@ -1,0 +1,5 @@
+expression ProjectFolder = "D:\f project\f project" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: aa727d89-6645-549c-9263-cb5487a45103
+
+	annotation PBI_ResultType = Text
+

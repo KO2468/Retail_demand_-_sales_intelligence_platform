@@ -1,0 +1,46 @@
+table FeatureImportance
+	lineageTag: a300efb3-1272-5a84-a32c-71abafe0bf0a
+
+	measure 'Total Gain' = SUM(FeatureImportance[GainImportance])
+		lineageTag: b50675fe-c89c-4758-a2fc-b9060edeed1d
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Feature
+		dataType: string
+		lineageTag: 09624758-f110-50c1-b5f8-07c669c9cf14
+		summarizeBy: none
+		sourceColumn: Feature
+
+		annotation SummarizationSetBy = Automatic
+
+	column GainImportance
+		dataType: double
+		formatString: #,0
+		lineageTag: 32dfdf63-f53b-53ca-ae35-51ded2748104
+		summarizeBy: none
+		sourceColumn: GainImportance
+
+		annotation SummarizationSetBy = Automatic
+
+	column SplitImportance
+		dataType: double
+		formatString: #,0
+		lineageTag: aed15f61-778b-566c-83cf-477c3b5f73fc
+		summarizeBy: sum
+		sourceColumn: SplitImportance
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FeatureImportance = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\feature_importance.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"Feature", type text}, {"Gain Importance", type number}, {"Split Importance", type number}}),
+				    Renamed = Table.RenameColumns(Typed, {{"Gain Importance", "GainImportance"}, {"Split Importance", "SplitImportance"}}),
+				    Sorted = Table.Sort(Renamed, {{"GainImportance", Order.Descending}})
+				in
+				    Sorted
+

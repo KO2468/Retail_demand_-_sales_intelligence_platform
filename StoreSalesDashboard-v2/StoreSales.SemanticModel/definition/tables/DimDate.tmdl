@@ -1,0 +1,216 @@
+table DimDate
+	lineageTag: 31c74ab6-425d-575d-bea8-c41453ccb19d
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Long Date
+		lineageTag: 3bb075ea-103e-5956-93be-d360712ebf42
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 4af353a2-12a3-5eeb-af5f-b56e341c09f7
+		summarizeBy: none
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter
+		dataType: int64
+		formatString: 0
+		lineageTag: 33aaf9bd-1a78-566a-bbcb-7ccdb2d3e3fe
+		summarizeBy: none
+		sourceColumn: Quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	column QuarterName
+		dataType: string
+		lineageTag: 284bdfc7-e6af-553c-b9c2-eff107520a53
+		summarizeBy: none
+		sourceColumn: QuarterName
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthNumber
+		dataType: int64
+		formatString: 0
+		lineageTag: bf7ebf12-418b-50f1-9610-959a5e876602
+		summarizeBy: none
+		sourceColumn: MonthNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthName
+		dataType: string
+		lineageTag: 11708d50-badd-54f8-ad13-d3b69dcc5809
+		summarizeBy: none
+		sourceColumn: MonthName
+		sortByColumn: MonthNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthShort
+		dataType: string
+		lineageTag: 3eaffc93-ec1c-5d39-acbc-4f9ff04f78c9
+		summarizeBy: none
+		sourceColumn: MonthShort
+		sortByColumn: MonthNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthYear
+		dataType: string
+		lineageTag: bcf0fba1-570a-5340-b224-eeb46823fc9d
+		summarizeBy: none
+		sourceColumn: MonthYear
+		sortByColumn: MonthYearSort
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthYearSort
+		dataType: int64
+		formatString: 0
+		lineageTag: f65ed018-8cf0-53f8-b07f-9309c7e37bcc
+		summarizeBy: none
+		sourceColumn: MonthYearSort
+
+		annotation SummarizationSetBy = Automatic
+
+	column DayOfMonth
+		dataType: int64
+		formatString: 0
+		lineageTag: 09a43b8e-cecd-51d4-852b-b20d4d68155b
+		summarizeBy: none
+		sourceColumn: DayOfMonth
+
+		annotation SummarizationSetBy = Automatic
+
+	column DayName
+		dataType: string
+		lineageTag: 7bba94ce-c802-5656-bff1-c6efdb5c59df
+		summarizeBy: none
+		sourceColumn: DayName
+		sortByColumn: DayOfWeekNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column DayShort
+		dataType: string
+		lineageTag: e41608a7-3c44-57d2-b076-dd7781205844
+		summarizeBy: none
+		sourceColumn: DayShort
+		sortByColumn: DayOfWeekNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column DayOfWeekNumber
+		dataType: int64
+		formatString: 0
+		lineageTag: 881497d9-3787-571e-8694-abb00fa82cf5
+		summarizeBy: none
+		sourceColumn: DayOfWeekNumber
+
+		annotation SummarizationSetBy = Automatic
+
+	column WeekOfYear
+		dataType: int64
+		formatString: 0
+		lineageTag: 2f41c13e-816a-51b3-a289-2c577f59d3c6
+		summarizeBy: none
+		sourceColumn: WeekOfYear
+
+		annotation SummarizationSetBy = Automatic
+
+	column IsWeekend
+		dataType: boolean
+		lineageTag: 944fbbfc-cd38-5bdf-8c4a-a181bf4d9994
+		summarizeBy: none
+		sourceColumn: IsWeekend
+
+		annotation SummarizationSetBy = Automatic
+
+	column IsHoliday
+		dataType: boolean
+		lineageTag: c19f3da6-f1a4-5b33-9535-2c705cfcb5fd
+		summarizeBy: none
+		sourceColumn: IsHoliday
+
+		annotation SummarizationSetBy = Automatic
+
+	column HolidayType
+		dataType: string
+		lineageTag: 93c5db79-21a5-5c50-93c1-e538032e8f03
+		summarizeBy: none
+		sourceColumn: HolidayType
+
+		annotation SummarizationSetBy = Automatic
+
+	column HolidayTypes
+		dataType: string
+		lineageTag: e48519a5-d605-5b2a-a69b-54fec8fdb30e
+		summarizeBy: none
+		sourceColumn: HolidayTypes
+
+		annotation SummarizationSetBy = Automatic
+
+	column DateKey
+		dataType: int64
+		formatString: 0
+		lineageTag: 8c9184f8-cf70-5370-b5c2-2a9d631cd6d7
+		summarizeBy: none
+		sourceColumn: DateKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column HolidayDescriptions
+		dataType: string
+		lineageTag: 2a1e07e9-555f-4546-955a-2b06c03f0d2e
+		summarizeBy: none
+		sourceColumn: HolidayDescriptions
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimDate = m
+		mode: import
+		source =
+				let
+				    StartDate = #date(2013, 1, 1),
+				    EndDate = #date(2017, 12, 31),
+				    DateList = List.Dates(StartDate, Duration.Days(EndDate - StartDate) + 1, #duration(1, 0, 0, 0)),
+				    ToTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"Date"}, null, ExtraValues.Error),
+				    TypedDate = Table.TransformColumnTypes(ToTable, {{"Date", type date}}),
+				    AddYear = Table.AddColumn(TypedDate, "Year", each Date.Year([Date]), Int64.Type),
+				    AddQuarter = Table.AddColumn(AddYear, "Quarter", each Date.QuarterOfYear([Date]), Int64.Type),
+				    AddQuarterName = Table.AddColumn(AddQuarter, "QuarterName", each "Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+				    AddMonthNumber = Table.AddColumn(AddQuarterName, "MonthNumber", each Date.Month([Date]), Int64.Type),
+				    AddMonthName = Table.AddColumn(AddMonthNumber, "MonthName", each Date.ToText([Date], "MMMM", "en-US"), type text),
+				    AddMonthShort = Table.AddColumn(AddMonthName, "MonthShort", each Date.ToText([Date], "MMM", "en-US"), type text),
+				    AddMonthYear = Table.AddColumn(AddMonthShort, "MonthYear", each Date.ToText([Date], "MMM yyyy", "en-US"), type text),
+				    AddMonthYearSort = Table.AddColumn(AddMonthYear, "MonthYearSort", each Date.Year([Date]) * 100 + Date.Month([Date]), Int64.Type),
+				    AddDayOfMonth = Table.AddColumn(AddMonthYearSort, "DayOfMonth", each Date.Day([Date]), Int64.Type),
+				    AddDayName = Table.AddColumn(AddDayOfMonth, "DayName", each Date.ToText([Date], "dddd", "en-US"), type text),
+				    AddDayShort = Table.AddColumn(AddDayName, "DayShort", each Date.ToText([Date], "ddd", "en-US"), type text),
+				    AddDayOfWeek = Table.AddColumn(AddDayShort, "DayOfWeekNumber", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+				    AddWeekOfYear = Table.AddColumn(AddDayOfWeek, "WeekOfYear", each Date.WeekOfYear([Date], Day.Monday), Int64.Type),
+				    AddIsWeekend = Table.AddColumn(AddWeekOfYear, "IsWeekend", each Date.DayOfWeek([Date], Day.Monday) >= 5, type logical),
+				    AddDateKey = Table.AddColumn(AddIsWeekend, "DateKey", each Date.Year([Date]) * 10000 + Date.Month([Date]) * 100 + Date.Day([Date]), Int64.Type),
+				    Holidays = Csv.Document(File.Contents(ProjectFolder & "\cleaned\holidays_events.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    HolidaysPromoted = Table.PromoteHeaders(Holidays, [PromoteAllScalars = true]),
+				    HolidaysTyped = Table.TransformColumnTypes(HolidaysPromoted, {{"date", type date}, {"type", type text}, {"locale", type text}, {"description", type text}}),
+				    HolidaysInRange = Table.SelectRows(HolidaysTyped, each [date] >= StartDate and [date] <= EndDate),
+				    HolidaysGrouped = Table.Group(HolidaysInRange, {"date"}, {{"HolidayType", each List.First(List.Distinct(List.Select([type], each _ <> "Work Day"))), type text}, {"HolidayTypes", each Text.Combine(List.Distinct([type]), ", "), type text}, {"HolidayDescriptions", each Text.Combine(List.Distinct([description]), "; "), type text}}),
+				    Merged = Table.NestedJoin(AddDateKey, {"Date"}, HolidaysGrouped, {"date"}, "Holiday", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Merged, "Holiday", {"HolidayType", "HolidayTypes", "HolidayDescriptions"}, {"HolidayType", "HolidayTypes", "HolidayDescriptions"}),
+				    AddIsHoliday = Table.AddColumn(Expanded, "IsHoliday", each [HolidayType] <> null, type logical)
+				in
+				    AddIsHoliday
+

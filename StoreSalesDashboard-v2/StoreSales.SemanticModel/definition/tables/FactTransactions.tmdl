@@ -1,0 +1,42 @@
+table FactTransactions
+	lineageTag: d0d8bfee-f886-53ce-9a0f-c94223aeb078
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column store_nbr
+		dataType: int64
+		formatString: 0
+		lineageTag: abe04de1-95b7-565d-8fbc-876d59e71adb
+		summarizeBy: none
+		sourceColumn: store_nbr
+
+		annotation SummarizationSetBy = Automatic
+
+	column transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 75604f10-c45d-52bc-a15d-6a13e0e6dac0
+		summarizeBy: sum
+		sourceColumn: transactions
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactTransactions = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\transactions.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"store_nbr", Int64.Type}, {"transactions", Int64.Type}})
+				in
+				    Typed
+

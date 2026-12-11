@@ -1,0 +1,79 @@
+table FactForecast
+	lineageTag: 9dd3ef42-3155-5023-ab1a-3eb71528cad0
+
+	measure 'Total Forecast Sales' = SUM(FactForecast[forecast_sales])
+		formatString: #,0
+		lineageTag: 0690f1ee-4be0-5379-9600-602c53d94b1f
+
+	measure 'Forecast Days' = DISTINCTCOUNT(FactForecast[date])
+		formatString: #,0
+		lineageTag: e1342536-055b-5cbd-9f0e-894a3496f246
+
+	measure 'Forecast per Day' = DIVIDE([Total Forecast Sales], [Forecast Days])
+		formatString: #,0
+		lineageTag: abcad47f-7820-5b21-9009-25ff96219109
+
+	measure 'Forecast Window' = FORMAT(MIN(FactForecast[date]), "dd mmm") & " - " & FORMAT(MAX(FactForecast[date]), "dd mmm yyyy")
+		lineageTag: 850a4cc4-0693-5b5e-b6e6-816384c187a1
+
+	measure 'Forecast vs Last 16 Days %' = DIVIDE([Total Forecast Sales] - [Last 16 Days Sales], [Last 16 Days Sales])
+		formatString: 0.0%
+		lineageTag: b47d4f02-790c-5c59-be79-e8a85c2f6119
+
+	column forecast_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 88f3f7a5-db4c-5199-b3de-5f510cf76fdb
+		summarizeBy: none
+		sourceColumn: forecast_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column store_nbr
+		dataType: int64
+		formatString: 0
+		lineageTag: abe04de1-95b7-565d-8fbc-876d59e71adb
+		summarizeBy: none
+		sourceColumn: store_nbr
+
+		annotation SummarizationSetBy = Automatic
+
+	column family
+		dataType: string
+		lineageTag: aae8cb00-fc6f-599f-accd-2fbe2bdd03b4
+		summarizeBy: none
+		sourceColumn: family
+
+		annotation SummarizationSetBy = Automatic
+
+	column forecast_sales
+		dataType: double
+		formatString: #,0.00
+		lineageTag: fb5caaa5-fa8e-52d7-b454-f00fd7deab47
+		summarizeBy: sum
+		sourceColumn: forecast_sales
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactForecast = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\forecast.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"sales", type number}}),
+				    Renamed = Table.RenameColumns(Typed, {{"id", "forecast_id"}, {"sales", "forecast_sales"}})
+				in
+				    Renamed
+

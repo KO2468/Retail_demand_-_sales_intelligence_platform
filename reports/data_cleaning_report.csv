@@ -1,0 +1,18 @@
+Check,Action,Result
+Missing values,Checked all 7 files,43 missing oil prices filled; 0 remaining
+Duplicate rows,Checked all 7 files,No duplicates found
+Data types,Checked all 7 files,Appropriate data types
+Date ranges,Checked 5 date-based files,No invalid dates
+Categorical values,Checked categories,No obvious inconsistencies
+Numerical outliers,Investigated numerical distributions,Extreme values retained
+Logical consistency,Checked numerical rules,No violations
+Store relationships,"Checked train, test, transactions",All stores valid
+Product families,Compared train and test,All families match
+Business keys,Checked 5 datasets,No duplicate keys
+Sample submission,Compared with test,IDs match exactly
+Export validation,Checked all 7 cleaned files,All row counts preserved
+Limitation,Dates,train has no 25 December rows
+Limitation,Oil,No weekend rows; interpolation uses later prices
+Limitation,Holidays,Repeated dates; match by locale
+Limitation,Transactions,Some days with sales have no record
+Limitation,Text,Some holiday descriptions differ in capitals

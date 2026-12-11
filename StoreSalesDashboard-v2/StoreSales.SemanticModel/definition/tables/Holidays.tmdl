@@ -1,0 +1,71 @@
+table Holidays
+	lineageTag: bb2ea2e1-926d-51df-adb0-15115291d026
+
+	measure 'Holiday Days' = DISTINCTCOUNT(Holidays[date])
+		formatString: #,0
+		lineageTag: cfd3b5bd-95d6-5f41-be46-8ba5a792f8dc
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column holiday_type
+		dataType: string
+		lineageTag: 692d202b-be7b-5a44-b16b-c386c1c94bd5
+		summarizeBy: none
+		sourceColumn: holiday_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column holiday_locale
+		dataType: string
+		lineageTag: ab3f4944-2e8d-5255-82ec-067883a053bd
+		summarizeBy: none
+		sourceColumn: holiday_locale
+
+		annotation SummarizationSetBy = Automatic
+
+	column locale_name
+		dataType: string
+		lineageTag: 59a3a53c-5bcb-5c93-9d0c-c90a24f9dea5
+		summarizeBy: none
+		sourceColumn: locale_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column description
+		dataType: string
+		lineageTag: e96c1119-25f7-51f7-a916-f7c4fafc9d95
+		summarizeBy: none
+		sourceColumn: description
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_transferred
+		dataType: boolean
+		lineageTag: 473f586f-1ca3-5921-ba5f-87bb6508bbd1
+		summarizeBy: none
+		sourceColumn: is_transferred
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Holidays = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\holidays_events.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"type", type text}, {"locale", type text}, {"locale_name", type text}, {"description", type text}, {"transferred", type logical}}),
+				    InRange = Table.SelectRows(Typed, each [date] >= #date(2013, 1, 1) and [date] <= #date(2017, 12, 31)),
+				    Renamed = Table.RenameColumns(InRange, {{"type", "holiday_type"}, {"locale", "holiday_locale"}, {"transferred", "is_transferred"}}),
+				    Sorted = Table.Sort(Renamed, {{"date", Order.Ascending}})
+				in
+				    Sorted
+

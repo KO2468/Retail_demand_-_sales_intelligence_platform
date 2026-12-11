@@ -1,0 +1,178 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 944,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 1345.2825066427786,
+            "y": 428.870341056219
+          },
+          "nodeIndex": "DataCleaningReport",
+          "nodeLineageTag": "220c5239-3e44-5d95-8710-a91ba02e238c",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 821.31668194720714,
+            "y": 361.33661136158651
+          },
+          "nodeIndex": "DimDate",
+          "nodeLineageTag": "31c74ab6-425d-575d-bea8-c41453ccb19d",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 94.242880636254768,
+            "y": 30.598528965647574
+          },
+          "nodeIndex": "DimFamily",
+          "nodeLineageTag": "05f33c5c-da9b-54d1-a11b-3eea0bf66f9f",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 531.4159905123737,
+            "y": 667.12964008592735
+          },
+          "nodeIndex": "DimStore",
+          "nodeLineageTag": "d4aff832-fe37-50e7-855e-fd0b5a9516cc",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 455.52158058384714
+          },
+          "nodeIndex": "FactForecast",
+          "nodeLineageTag": "9dd3ef42-3155-5023-ab1a-3eb71528cad0",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1111.2825066427786,
+            "y": 327.29925982301108
+          },
+          "nodeIndex": "FactOil",
+          "nodeLineageTag": "10359c99-0221-5061-b890-cc692846b92a",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 627.98154426081783,
+            "y": -50
+          },
+          "nodeIndex": "FactSales",
+          "nodeLineageTag": "feeb5ab0-73e4-5064-be06-6ecb1190efe2",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 243.64430678432313,
+            "y": 807.740682112438
+          },
+          "nodeIndex": "FactTransactions",
+          "nodeLineageTag": "d0d8bfee-f886-53ce-9a0f-c94223aeb078",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 339.81270775538167,
+            "y": 189.7886694049264
+          },
+          "nodeIndex": "FactValidation",
+          "nodeLineageTag": "166ae336-921b-54dd-ae22-2c8950ee52cc",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1629.2825066427786,
+            "y": 428.870341056219
+          },
+          "nodeIndex": "FeatureImportance",
+          "nodeLineageTag": "a300efb3-1272-5a84-a32c-71abafe0bf0a",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1111.2459220824708,
+            "y": 619.92348402661253
+          },
+          "nodeIndex": "Holidays",
+          "nodeLineageTag": "bb2ea2e1-926d-51df-adb0-15115291d026",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1913.2825066427786,
+            "y": 354.870341056219
+          },
+          "nodeIndex": "ModelEvaluation",
+          "nodeLineageTag": "eb90c5b1-f154-5301-8057-47a21061d454",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

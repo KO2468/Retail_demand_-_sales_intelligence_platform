@@ -1,0 +1,5 @@
+Model,MAE,RMSE,RMSLE,Improvement vs baseline (%)
+Baseline: last 16-day average,100.696,331.1069,0.5224,0.0
+LightGBM: base features,102.3738,338.0937,0.5462,-4.563
+LightGBM: + lag features,76.6851,261.0341,0.4326,17.1878
+LightGBM tuned: + domain features,61.1588,212.6892,0.3956,24.2668

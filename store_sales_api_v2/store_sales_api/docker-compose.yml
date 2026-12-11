@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      STORE_SALES_PROJECT_DIR: /project
+      STORE_SALES_LOG_LEVEL: INFO
+    volumes:
+      # The project folder (cleaned/ and reports/) is mounted read only.
+      - ..:/project:ro

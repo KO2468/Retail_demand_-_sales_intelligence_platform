@@ -1,0 +1,179 @@
+table FactSales
+	lineageTag: feeb5ab0-73e4-5064-be06-6ecb1190efe2
+
+	measure 'Total Sales' = SUM(FactSales[sales])
+		formatString: #,0
+		lineageTag: 0c216f2b-fee3-5e9e-98da-2e9cb55e36d9
+
+	measure 'Avg Daily Sales' = AVERAGEX(VALUES(DimDate[Date]), [Total Sales])
+		formatString: #,0
+		lineageTag: aba9fc8b-af93-502c-86ca-baf6605e84a8
+
+	measure 'Sales LY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR(DimDate[Date]))
+		formatString: #,0
+		lineageTag: 73ac7089-f598-56f4-b7c3-75e931be4939
+
+	measure 'Sales YoY %' = DIVIDE([Total Sales] - [Sales LY], [Sales LY])
+		formatString: 0.0%
+		lineageTag: 03d86aa8-a5b5-571f-8929-f8d5f87098b7
+
+	measure 'Sales YTD' = TOTALYTD([Total Sales], DimDate[Date])
+		formatString: #,0
+		lineageTag: 2f79f20b-69b3-502c-8cb6-0de4f7b83fb3
+
+	measure Transactions = SUM(FactTransactions[transactions])
+		formatString: #,0
+		lineageTag: c9008ae2-c9a6-52d4-84c2-5335fa61c7be
+
+	measure 'Sales per Transaction' = DIVIDE([Total Sales], [Transactions])
+		formatString: #,0.00
+		lineageTag: cd451c8d-18f8-5644-a1ae-215f1a173579
+
+	measure 'Store Count' = DISTINCTCOUNT(FactSales[store_nbr])
+		formatString: #,0
+		lineageTag: b7957d02-5ea0-547f-afb5-dc4ef8c148d3
+
+	measure 'Family Count' = DISTINCTCOUNT(FactSales[family])
+		formatString: #,0
+		lineageTag: 42fa9494-19b3-5aba-b2ba-bbf4d9dc5c9e
+
+	measure 'Data From' = FORMAT(MIN(FactSales[date]), "mmm yyyy")
+		lineageTag: 5fb7bea9-e755-5f4b-8854-f529e5b50e56
+
+	measure 'Data To' = FORMAT(MAX(FactSales[date]), "mmm yyyy")
+		lineageTag: 286f0ef7-6571-52bd-959c-3dba6a557cbf
+
+	measure 'Data Coverage' = [Data From] & " - " & [Data To]
+		lineageTag: d1161860-a39c-56bb-91bc-c58c3793ccaa
+
+	measure 'Promo Sales' = CALCULATE([Total Sales], FactSales[is_promotion] = TRUE())
+		formatString: #,0
+		lineageTag: 6f2a0205-8409-5ea1-8acd-664ded283f14
+
+	measure 'Non-Promo Sales' = CALCULATE([Total Sales], FactSales[is_promotion] = FALSE())
+		formatString: #,0
+		lineageTag: 67e490af-6bd4-5bca-9eca-4b2a9150209a
+
+	measure 'Promo Share %' = DIVIDE([Promo Sales], [Total Sales])
+		formatString: 0.0%
+		lineageTag: afb46d72-b2ca-5835-9703-ed6d64b8cf7a
+
+	measure 'Avg Sales Promo Day' = CALCULATE(AVERAGE(FactSales[sales]), FactSales[is_promotion] = TRUE())
+		formatString: #,0.00
+		lineageTag: 7c2aafc9-8dc1-52ab-8364-851502147d0f
+
+	measure 'Avg Sales Non-Promo Day' = CALCULATE(AVERAGE(FactSales[sales]), FactSales[is_promotion] = FALSE())
+		formatString: #,0.00
+		lineageTag: 539bb032-90db-5875-8653-771abad93efb
+
+	measure 'Promo Uplift %' = DIVIDE([Avg Sales Promo Day] - [Avg Sales Non-Promo Day], [Avg Sales Non-Promo Day])
+		formatString: 0.0%
+		lineageTag: e8b27402-ba8e-558c-bbe3-558f4bfa0c56
+
+	measure 'Holiday Sales' = CALCULATE([Total Sales], DimDate[IsHoliday] = TRUE())
+		formatString: #,0
+		lineageTag: 57719a34-f99a-5d38-aede-5e5a9b6f9918
+
+	measure 'Holiday Share %' = DIVIDE([Holiday Sales], [Total Sales])
+		formatString: 0.0%
+		lineageTag: 1b3bbe9e-1ef0-5aa9-9eeb-9de942434266
+
+	measure 'Avg Daily Sales Holiday' = CALCULATE([Avg Daily Sales], DimDate[IsHoliday] = TRUE())
+		formatString: #,0
+		lineageTag: 971cd529-c337-5358-b577-44d36c7832b0
+
+	measure 'Avg Daily Sales Non-Holiday' = CALCULATE([Avg Daily Sales], DimDate[IsHoliday] = FALSE())
+		formatString: #,0
+		lineageTag: 852be94e-a00f-5c6e-a084-99a144eb4aad
+
+	measure 'Holiday Effect %' = DIVIDE([Avg Daily Sales Holiday] - [Avg Daily Sales Non-Holiday], [Avg Daily Sales Non-Holiday])
+		formatString: 0.0%
+		lineageTag: 165bbe7d-69bf-5e6a-a430-11e3a76bcf7d
+
+	measure 'Sales Rank Store' = RANKX(ALL(DimStore[store_label]), [Total Sales], , DESC, DENSE)
+		formatString: #,0
+		lineageTag: 16042a36-fd54-55e4-9359-1d9220a3981a
+
+	measure 'Sales Rank Family' = RANKX(ALL(DimFamily[family]), [Total Sales], , DESC, DENSE)
+		formatString: #,0
+		lineageTag: cba41268-5430-568c-b0c8-97fd6891c5fb
+
+	measure 'Last 16 Days Sales' = CALCULATE([Total Sales], DATESINPERIOD(DimDate[Date], MAX(FactSales[date]), -16, DAY))
+		formatString: #,0
+		lineageTag: 266e6217-8e83-5460-8c8c-c2054be494cb
+
+	column sales_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 108b7548-67c1-5781-aaa2-c3936ca24ded
+		summarizeBy: none
+		sourceColumn: sales_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column store_nbr
+		dataType: int64
+		formatString: 0
+		lineageTag: abe04de1-95b7-565d-8fbc-876d59e71adb
+		summarizeBy: none
+		sourceColumn: store_nbr
+
+		annotation SummarizationSetBy = Automatic
+
+	column family
+		dataType: string
+		lineageTag: aae8cb00-fc6f-599f-accd-2fbe2bdd03b4
+		summarizeBy: none
+		sourceColumn: family
+
+		annotation SummarizationSetBy = Automatic
+
+	column sales
+		dataType: double
+		formatString: #,0.00
+		lineageTag: d5b023b1-06a3-5ae6-bc4d-d3dba12f571a
+		summarizeBy: sum
+		sourceColumn: sales
+
+		annotation SummarizationSetBy = Automatic
+
+	column onpromotion
+		dataType: int64
+		formatString: #,0
+		lineageTag: d39d3318-3254-53a8-82d9-02e536e0e933
+		summarizeBy: none
+		sourceColumn: onpromotion
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_promotion
+		dataType: boolean
+		lineageTag: 6dd277b6-63c2-5ed6-9048-b8b27fdb256b
+		summarizeBy: none
+		sourceColumn: is_promotion
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactSales = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\train.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"id", Int64.Type}, {"date", type date}, {"store_nbr", Int64.Type}, {"family", type text}, {"sales", type number}, {"onpromotion", Int64.Type}}),
+				    Renamed = Table.RenameColumns(Typed, {{"id", "sales_id"}}),
+				    AddFlag = Table.AddColumn(Renamed, "is_promotion", each [onpromotion] > 0, type logical)
+				in
+				    AddFlag
+

@@ -1,0 +1,37 @@
+table DataCleaningReport
+	lineageTag: 220c5239-3e44-5d95-8710-a91ba02e238c
+
+	column Check
+		dataType: string
+		lineageTag: db1db633-de44-5c46-be14-7018dd059418
+		summarizeBy: none
+		sourceColumn: Check
+
+		annotation SummarizationSetBy = Automatic
+
+	column Action
+		dataType: string
+		lineageTag: 9cd6b2df-7f04-5ec8-9ac1-5e27de8ef897
+		summarizeBy: none
+		sourceColumn: Action
+
+		annotation SummarizationSetBy = Automatic
+
+	column Result
+		dataType: string
+		lineageTag: 77ced3a0-872b-5e58-88b0-270ee0f89495
+		summarizeBy: none
+		sourceColumn: Result
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DataCleaningReport = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\data_cleaning_report.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"Check", type text}, {"Action", type text}, {"Result", type text}})
+				in
+				    Typed
+

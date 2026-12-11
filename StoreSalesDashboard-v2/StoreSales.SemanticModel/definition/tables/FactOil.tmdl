@@ -1,0 +1,37 @@
+table FactOil
+	lineageTag: 10359c99-0221-5061-b890-cc692846b92a
+
+	measure 'Oil Price Avg' = AVERAGE(FactOil[dcoilwtico])
+		formatString: #,0.00
+		lineageTag: 030c8be3-d6e2-54e6-9c7b-6004ea9f4cef
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a54ccbb4-30e4-5512-9755-3fa0b6b99b49
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column dcoilwtico
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 339d5a13-6e4b-5056-8571-c275ade047e0
+		summarizeBy: sum
+		sourceColumn: dcoilwtico
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactOil = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\cleaned\oil.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"dcoilwtico", type number}})
+				in
+				    Typed
+

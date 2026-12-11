@@ -1,0 +1,77 @@
+table ModelEvaluation
+	lineageTag: eb90c5b1-f154-5301-8057-47a21061d454
+
+	measure 'Model Count' = COUNTROWS(ModelEvaluation)
+		formatString: #,0
+		lineageTag: cca90868-03cb-56d0-95b7-c452a2266675
+
+	measure 'Best RMSLE' = MIN(ModelEvaluation[RMSLE])
+		formatString: 0.0000
+		lineageTag: f8d45e39-107d-5b4d-bcee-257b38e94974
+
+	measure 'Best Model' = VAR bestValue = MIN(ModelEvaluation[RMSLE]) RETURN CALCULATE(SELECTEDVALUE(ModelEvaluation[Model]), ModelEvaluation[RMSLE] = bestValue)
+		lineageTag: e1e63f8d-8ff5-58eb-adb7-9cfaf7bf325c
+
+	measure 'Baseline RMSLE' = MINX(FILTER(ModelEvaluation, CONTAINSSTRING(ModelEvaluation[Model], "Baseline")), ModelEvaluation[RMSLE])
+		formatString: 0.0000
+		lineageTag: 9d02ee05-fa92-5192-b77e-571f7c0e7c49
+
+	measure 'RMSLE Improvement %' = DIVIDE([Baseline RMSLE] - [Best RMSLE], [Baseline RMSLE])
+		formatString: 0.0%
+		lineageTag: d9cb5eba-4778-577c-b557-b34090ac60ae
+
+	column Model
+		dataType: string
+		lineageTag: 6efb8bd5-27f2-5a5b-89a2-06c147c08690
+		summarizeBy: none
+		sourceColumn: Model
+
+		annotation SummarizationSetBy = Automatic
+
+	column MAE
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 6e7ecc3b-37d3-550a-b239-adf57566ca81
+		summarizeBy: none
+		sourceColumn: MAE
+
+		annotation SummarizationSetBy = Automatic
+
+	column RMSE
+		dataType: double
+		formatString: #,0.00
+		lineageTag: f7805b6d-9098-5fab-bce0-b2d9d31b275b
+		summarizeBy: none
+		sourceColumn: RMSE
+
+		annotation SummarizationSetBy = Automatic
+
+	column RMSLE
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 1dcd41c8-02d2-5b68-a9a7-e7bc4cd86717
+		summarizeBy: none
+		sourceColumn: RMSLE
+
+		annotation SummarizationSetBy = Automatic
+
+	column ImprovementPct
+		dataType: double
+		formatString: 0.0
+		lineageTag: 822a497d-0eb7-53b5-836e-000a64750c7e
+		summarizeBy: none
+		sourceColumn: ImprovementPct
+
+		annotation SummarizationSetBy = Automatic
+
+	partition ModelEvaluation = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\reports\model_evaluation.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"Model", type text}, {"MAE", type number}, {"RMSE", type number}, {"RMSLE", type number}, {"Improvement vs baseline (%)", type number}}),
+				    Renamed = Table.RenameColumns(Typed, {{"Improvement vs baseline (%)", "ImprovementPct"}})
+				in
+				    Renamed
+

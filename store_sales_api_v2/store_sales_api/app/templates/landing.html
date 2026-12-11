@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ app_name }}</title>
+  <meta name="description" content="A REST API over the Store Sales Forecasting project: forecast and validation data, model reporting, and lag/rolling feature engineering." />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232dd4bf'/%3E%3Cpath d='M8 21l5-6 4 3 7-8' stroke='%23041018' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/">
+        <span class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 17l5-6 4 3 7-9" />
+            <path d="M4 21h16" />
+          </svg>
+        </span>
+        Store Sales API
+        <span class="version-chip">v{{ version }}</span>
+      </a>
+      <div class="nav-links">
+        <a href="#capabilities">Capabilities</a>
+        <a href="#endpoints">Endpoints</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="/redoc">Reference</a>
+        <a href="/docs">API docs</a>
+        <a class="btn btn-primary" href="/demo">Try the demo</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="dot"></span> FastAPI &middot; Python 3.10 &middot; 54 stores &middot; 33 families</span>
+        <h1>Your sales forecast,<br /><span>behind a clean API.</span></h1>
+        <p class="lede">
+          One service for the whole project: filtered forecast and holdout data, the model
+          comparison and feature importance, and the exact lag and rolling features the model
+          was trained on. Built for the dashboard, notebooks and scripts.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/demo">Try the interactive demo</a>
+          <a class="btn btn-ghost" href="/docs">Explore the endpoints</a>
+          <a class="btn btn-ghost" href="/openapi.json">Download OpenAPI JSON</a>
+        </div>
+        <p class="hero-note">Local: http://127.0.0.1:8000/demo &middot; docs at /docs</p>
+      </div>
+
+      <div class="code-card">
+        <div class="code-head">
+          <span class="traffic"><i></i><i></i><i></i></span>
+          forecast &middot; one store, one family
+        </div>
+<pre><code><span class="tok-com"># predicted sales, store 1, GROCERY I</span>
+curl <span class="tok-str">"127.0.0.1:8000/api/v1/forecast?store_nbr=1&amp;family=GROCERY%20I"</span>
+
+{
+  <span class="tok-key">"summary"</span>: {
+    <span class="tok-key">"rows"</span>: <span class="tok-num">16</span>,
+    <span class="tok-key">"total_sales"</span>: <span class="tok-num">39940.62</span>,
+    <span class="tok-key">"average_daily_sales"</span>: <span class="tok-num">2496.29</span>
+  },
+  <span class="tok-key">"data"</span>: [
+    { <span class="tok-key">"date"</span>: <span class="tok-str">"2017-08-16"</span>,
+      <span class="tok-key">"store_nbr"</span>: <span class="tok-num">1</span>,
+      <span class="tok-key">"family"</span>: <span class="tok-str">"GROCERY I"</span>,
+      <span class="tok-key">"sales"</span>: <span class="tok-num">3188.1367</span> }
+  ]
+}</code></pre>
+      </div>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="wrap stat-grid">
+      {% if stats.ready %}
+      <div class="stat">
+        <div class="stat-label">Forecast rows</div>
+        <div class="stat-value">{{ "{:,}".format(stats.forecast_rows) }}</div>
+        <div class="stat-sub">{{ stats.forecast_start }} &rarr; {{ stats.forecast_end }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Holdout MAE</div>
+        <div class="stat-value">{{ stats.mae }}</div>
+        <div class="stat-sub">{{ stats.holdout_start }} &rarr; {{ stats.holdout_end }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Holdout RMSLE</div>
+        <div class="stat-value">{{ stats.rmsle }}</div>
+        <div class="stat-sub">tuned LightGBM</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Vs baseline</div>
+        <div class="stat-value">{{ stats.best_improvement }}</div>
+        <div class="stat-sub">{{ stats.best_model }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Forecast total</div>
+        <div class="stat-value">{{ stats.total_forecast_sales }}</div>
+        <div class="stat-sub">units over 16 days</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Training rows</div>
+        <div class="stat-value">{{ stats.train_rows }}</div>
+        <div class="stat-sub">{{ stats.stores }} stores &middot; {{ stats.families }} families</div>
+      </div>
+      {% else %}
+      <div class="stat" style="grid-column: 1 / -1;">
+        <div class="stat-label">Data not loaded</div>
+        <div class="stat-sub">Point STORE_SALES_PROJECT_DIR at the project folder, then reload. See /api/v1/health.</div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section id="capabilities">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Three jobs</span>
+        <h2>What the service does</h2>
+        <p>The API is the layer between your CSV files and anything that needs the numbers: a dashboard, a notebook, a script, or a web page.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card">
+          <div class="card-icon">01</div>
+          <h3>Forecast and holdout data</h3>
+          <p>Filter by store, product family and date range. Totals, daily series and shares are computed on your selection, not the whole file.</p>
+          <div class="endpoint-list">
+            <a class="endpoint" href="/docs#/Forecast/list_forecast_api_v1_forecast_get"><span class="method method-get">GET</span>/api/v1/forecast</a>
+            <a class="endpoint" href="/docs#/Forecast/forecast_daily_api_v1_forecast_daily_get"><span class="method method-get">GET</span>/api/v1/forecast/daily</a>
+            <a class="endpoint" href="/docs#/Forecast/forecast_breakdown_api_v1_forecast_breakdown_get"><span class="method method-get">GET</span>/api/v1/forecast/breakdown</a>
+            <a class="endpoint" href="/docs#/Validation/list_validation_api_v1_validation_get"><span class="method method-get">GET</span>/api/v1/validation</a>
+            <a class="endpoint" href="/docs#/Validation/validation_errors_api_v1_validation_errors_get"><span class="method method-get">GET</span>/api/v1/validation/errors</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">02</div>
+          <h3>Model results and features</h3>
+          <p>The comparison table across the four models, the ranked LightGBM importances with gain share, and the cleaning checks with their known limitations.</p>
+          <div class="endpoint-list">
+            <a class="endpoint" href="/docs#/Model/evaluation_api_v1_model_evaluation_get"><span class="method method-get">GET</span>/api/v1/model/evaluation</a>
+            <a class="endpoint" href="/docs#/Model/feature_importance_api_v1_model_feature_importance_get"><span class="method method-get">GET</span>/api/v1/model/feature-importance</a>
+            <a class="endpoint" href="/docs#/Model/data_quality_api_v1_model_data_quality_get"><span class="method method-get">GET</span>/api/v1/model/data-quality</a>
+            <a class="endpoint" href="/docs#/Metadata/overview_api_v1_meta_overview_get"><span class="method method-get">GET</span>/api/v1/meta/overview</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">03</div>
+          <h3>Feature engineering on demand</h3>
+          <p>Send store, family, date and promotion flag. You get the 20 model features back, with lags and rolling means built on the calendar against the training history.</p>
+          <div class="endpoint-list">
+            <a class="endpoint" href="/docs#/Features/build_features_api_v1_features_build_post"><span class="method method-post">POST</span>/api/v1/features/build</a>
+            <a class="endpoint" href="/docs#/Features/catalog_api_v1_features_catalog_get"><span class="method method-get">GET</span>/api/v1/features/catalog</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="endpoints">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Reference</span>
+        <h2>Every endpoint</h2>
+        <p>All list endpoints accept <code>store_nbr</code>, <code>family</code>, <code>start_date</code>, <code>end_date</code>, <code>limit</code> and <code>offset</code>. Repeat a filter or pass a comma separated list.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Method</th><th>Path</th><th>What it returns</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/forecast</code></td><td class="desc">Forecast rows plus a summary for the filtered selection.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/forecast/daily</code></td><td class="desc">Daily forecast totals, ready for a line chart.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/forecast/breakdown</code></td><td class="desc">Sales grouped by store, family or date, with share of total.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/forecast/export</code></td><td class="desc">The filtered forecast as a CSV download.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/validation</code></td><td class="desc">Actual vs predicted with MAE, RMSE, RMSLE and bias.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/validation/errors</code></td><td class="desc">Error metrics per store, family or day.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/validation/worst</code></td><td class="desc">Largest absolute errors first.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/validation/export</code></td><td class="desc">The filtered holdout as a CSV download.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/model/evaluation</code></td><td class="desc">Baseline and the three LightGBM variants, ranked by RMSLE.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/model/feature-importance</code></td><td class="desc">Ranked features with gain share and cumulative share.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/model/data-quality</code></td><td class="desc">Cleaning checks and the documented limitations.</td></tr>
+            <tr><td><span class="method method-post">POST</span></td><td><code>/api/v1/features/build</code></td><td class="desc">Lag and rolling features for new records.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/features/catalog</code></td><td class="desc">What each feature is and how it is computed.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/meta/overview</code></td><td class="desc">Date windows, row counts and dataset inventory.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/meta/stores</code></td><td class="desc">The 54 stores with city, state, type and cluster.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/meta/families</code></td><td class="desc">The 33 product families.</td></tr>
+            <tr><td><span class="method method-get">GET</span></td><td><code>/api/v1/health</code></td><td class="desc">Which data files the service can see.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Quickstart</span>
+        <h2>Run it in two minutes</h2>
+        <p>The service reads the project folder it sits in, so no paths to edit.</p>
+      </div>
+
+      <div class="split">
+        <div>
+          <div class="steps">
+            <div class="step">
+              <span class="step-num">1</span>
+              <div class="step-body">
+                <strong>Install the requirements</strong>
+                <span>One virtual environment, one requirements file.</span>
+              </div>
+            </div>
+            <div class="step">
+              <span class="step-num">2</span>
+              <div class="step-body">
+                <strong>Start the server</strong>
+                <span>uvicorn opens on port 8000 with reload on.</span>
+              </div>
+            </div>
+            <div class="step">
+              <span class="step-num">3</span>
+              <div class="step-body">
+                <strong>Open the demo</strong>
+                <span>Pick a store, a family and dates, and see the rows, totals and chart. No URL to type.</span>
+              </div>
+            </div>
+            <div class="step">
+              <span class="step-num">4</span>
+              <div class="step-body">
+                <strong>Point the dashboard at it</strong>
+                <span>Power BI or any web page can read the JSON, or use the CSV export.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span class="traffic"><i></i><i></i><i></i></span>
+            terminal
+          </div>
+<pre><code><span class="tok-com"># 1. install</span>
+python -m venv .venv
+.venv\Scripts\activate      <span class="tok-com"># Windows</span>
+source .venv/bin/activate   <span class="tok-com"># macOS / Linux</span>
+pip install -r requirements.txt
+
+<span class="tok-com"># 2. run</span>
+uvicorn app.main:app --reload
+
+<span class="tok-com"># 3. open</span>
+http://127.0.0.1:8000
+
+<span class="tok-com"># 4. example calls</span>
+curl "http://127.0.0.1:8000/api/v1/model/evaluation"
+curl "http://127.0.0.1:8000/api/v1/validation?family=BEVERAGES"</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <span>{{ app_name }} v{{ version }} &middot; Corporacion Favorita store sales, 2013-2017</span>
+      <span>
+        <a href="/docs">Swagger UI</a> &middot;
+        <a href="/redoc">ReDoc</a> &middot;
+        <a href="/openapi.json">OpenAPI</a> &middot;
+        <a href="/api/v1/health">Health</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,3148 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Store Sales Forecasting API",
+    "description": "\nA REST layer over the Store Sales Forecasting project (Corporacion Favorita, 54 stores,\n33 product families).\n\n**What it gives you**\n\n* `GET /api/v1/forecast` - the 16-31 August 2017 forecast, filtered by store, family and date.\n* `GET /api/v1/validation` - actual vs predicted on the 31 July-15 August 2017 holdout, with\n  MAE, RMSE, RMSLE and bias recomputed on whatever you filter.\n* `GET /api/v1/model/evaluation` and `/model/feature-importance` - the model comparison table\n  and the tuned LightGBM feature importances.\n* `POST /api/v1/features/build` - lag and rolling features for new records, built exactly the\n  way the notebook builds them.\n\nEvery list endpoint takes `store_nbr`, `family`, `start_date`, `end_date`, `limit` and `offset`.\n",
+    "contact": {
+      "name": "Al Basel Waleed"
+    },
+    "license": {
+      "name": "MIT"
+    },
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Service and data health",
+        "operationId": "health_api_v1_health_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta/overview": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "One call summary of the whole project",
+        "operationId": "overview_api_v1_meta_overview_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta/stores": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "All 54 stores with city, state, type and cluster",
+        "operationId": "stores_api_v1_meta_stores_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreModel"
+                  },
+                  "title": "Response Stores Api V1 Meta Stores Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta/families": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "All 33 product families",
+        "operationId": "families_api_v1_meta_families_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Families Api V1 Meta Families Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecast": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Filtered 16-day forecast",
+        "description": "Rows of the 16-day forward forecast (16-31 August 2017). Filter by store, family or date range, then page through the result. The summary block is computed on the whole filtered selection, not just the page.",
+        "operationId": "list_forecast_api_v1_forecast_get",
+        "parameters": [
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date",
+                "sales",
+                "store_nbr",
+                "family"
+              ],
+              "type": "string",
+              "description": "Column to sort by.",
+              "default": "date",
+              "title": "Sort By"
+            },
+            "description": "Column to sort by."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "description": "Sort direction.",
+              "default": "asc",
+              "title": "Order"
+            },
+            "description": "Sort direction."
+          },
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 5000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rows per page.",
+              "title": "Limit"
+            },
+            "description": "Rows per page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecast/daily": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Forecast totals per day",
+        "operationId": "forecast_daily_api_v1_forecast_daily_get",
+        "parameters": [
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailySeriesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecast/breakdown": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Forecast sales grouped by store, family or date",
+        "operationId": "forecast_breakdown_api_v1_forecast_breakdown_get",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "store",
+                "family",
+                "date"
+              ],
+              "type": "string",
+              "description": "Grouping key.",
+              "default": "family",
+              "title": "Group By"
+            },
+            "description": "Grouping key."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Number of groups to return.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Number of groups to return."
+          },
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakdownResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecast/export": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Download the filtered forecast as CSV",
+        "description": "Same filters as /forecast, returned as a CSV file with the project's original column names.",
+        "operationId": "export_forecast_api_v1_forecast_export_get",
+        "parameters": [
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation": {
+      "get": {
+        "tags": [
+          "Validation"
+        ],
+        "summary": "Filtered actual vs predicted rows on the holdout",
+        "description": "Actual and predicted sales for the holdout window (31 July to 15 August 2017). MAE, RMSE, RMSLE and bias in the summary are recomputed on the filtered selection, so you can score one store, one family or one date range.",
+        "operationId": "list_validation_api_v1_validation_get",
+        "parameters": [
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "date",
+                "absolute_error",
+                "actual_sales",
+                "predicted_sales",
+                "store_nbr",
+                "family"
+              ],
+              "type": "string",
+              "description": "Column to sort by.",
+              "default": "date",
+              "title": "Sort By"
+            },
+            "description": "Column to sort by."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "description": "Sort direction.",
+              "default": "asc",
+              "title": "Order"
+            },
+            "description": "Sort direction."
+          },
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 5000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rows per page.",
+              "title": "Limit"
+            },
+            "description": "Rows per page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation/errors": {
+      "get": {
+        "tags": [
+          "Validation"
+        ],
+        "summary": "Error by store, family or date",
+        "operationId": "validation_errors_api_v1_validation_errors_get",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "store",
+                "family",
+                "date"
+              ],
+              "type": "string",
+              "description": "Grouping key.",
+              "default": "family",
+              "title": "Group By"
+            },
+            "description": "Grouping key."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Number of groups to return.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Number of groups to return."
+          },
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation/worst": {
+      "get": {
+        "tags": [
+          "Validation"
+        ],
+        "summary": "Largest absolute errors first",
+        "operationId": "worst_rows_api_v1_validation_worst_get",
+        "parameters": [
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 5000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rows per page.",
+              "title": "Limit"
+            },
+            "description": "Rows per page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation/export": {
+      "get": {
+        "tags": [
+          "Validation"
+        ],
+        "summary": "Download the filtered holdout as CSV",
+        "operationId": "export_validation_api_v1_validation_export_get",
+        "parameters": [
+          {
+            "name": "store_nbr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store.",
+              "examples": [
+                "1"
+              ],
+              "title": "Store Nbr"
+            },
+            "description": "Store number to keep. One value (1), a comma separated list (1,2), or the parameter repeated (?store_nbr=1&store_nbr=2). Omit for every store."
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family.",
+              "examples": [
+                "GROCERY I"
+              ],
+              "title": "Family"
+            },
+            "description": "Product family to keep, case insensitive. One value (BEVERAGES), a comma separated list, or the parameter repeated. Omit for every family."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file.",
+              "examples": [
+                "2017-08-16"
+              ],
+              "title": "Start Date"
+            },
+            "description": "First day to keep, as YYYY-MM-DD. Omit for the start of the file."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file.",
+              "examples": [
+                "2017-08-31"
+              ],
+              "title": "End Date"
+            },
+            "description": "Last day to keep, as YYYY-MM-DD. Omit for the end of the file."
+          },
+          {
+            "name": "family_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on the family name, case insensitive.",
+              "title": "Family Search"
+            },
+            "description": "Substring match on the family name, case insensitive."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model/evaluation": {
+      "get": {
+        "tags": [
+          "Model"
+        ],
+        "summary": "Model comparison on the holdout",
+        "operationId": "evaluation_api_v1_model_evaluation_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelEvaluationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model/feature-importance": {
+      "get": {
+        "tags": [
+          "Model"
+        ],
+        "summary": "Feature importance of the tuned LightGBM model",
+        "operationId": "feature_importance_api_v1_model_feature_importance_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureImportanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model/data-quality": {
+      "get": {
+        "tags": [
+          "Model"
+        ],
+        "summary": "Cleaning checks and known limitations",
+        "operationId": "data_quality_api_v1_model_data_quality_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataQualityResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/features/catalog": {
+      "get": {
+        "tags": [
+          "Features"
+        ],
+        "summary": "Every engineered feature and how it is built",
+        "operationId": "catalog_api_v1_features_catalog_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureCatalogResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/features/build": {
+      "post": {
+        "tags": [
+          "Features"
+        ],
+        "summary": "Build lag and rolling features for new records",
+        "description": "Send store, family, date and promotion flag, and get back the same 20 features the tuned LightGBM model uses. Lags and rolling means are computed on the calendar against cleaned/train.csv history, so a row dated 16 August 2017 sees sales up to 15 August 2017. Records that include real sales are added to the history for later records in the same request.",
+        "operationId": "build_features_api_v1_features_build_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureBuildRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureBuildResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BreakdownResponse": {
+        "properties": {
+          "group_by": {
+            "type": "string",
+            "title": "Group By"
+          },
+          "total_sales": {
+            "type": "number",
+            "title": "Total Sales"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GroupBreakdown"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_by",
+          "total_sales",
+          "data"
+        ],
+        "title": "BreakdownResponse"
+      },
+      "CleaningCheck": {
+        "properties": {
+          "check": {
+            "type": "string",
+            "title": "Check"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check",
+          "action",
+          "result"
+        ],
+        "title": "CleaningCheck"
+      },
+      "DailyPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "sales": {
+            "type": "number",
+            "title": "Sales"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "sales",
+          "rows"
+        ],
+        "title": "DailyPoint"
+      },
+      "DailySeriesResponse": {
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Filters"
+          },
+          "total_sales": {
+            "type": "number",
+            "title": "Total Sales"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPoint"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filters",
+          "total_sales",
+          "data"
+        ],
+        "title": "DailySeriesResponse"
+      },
+      "DataQualityResponse": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CleaningCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "limitations": {
+            "items": {
+              "$ref": "#/components/schemas/CleaningCheck"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checks",
+          "passed",
+          "limitations"
+        ],
+        "title": "DataQualityResponse"
+      },
+      "DatasetInfoModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "rows",
+          "columns",
+          "exists",
+          "size_bytes"
+        ],
+        "title": "DatasetInfoModel"
+      },
+      "DateRange": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "First date in the selection."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Last date in the selection."
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "description": "Distinct days in the selection.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "DateRange"
+      },
+      "ErrorGroup": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "mae": {
+            "type": "number",
+            "title": "Mae"
+          },
+          "rmsle": {
+            "type": "number",
+            "title": "Rmsle"
+          },
+          "bias_pct": {
+            "type": "number",
+            "title": "Bias Pct"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "mae",
+          "rmsle",
+          "bias_pct",
+          "rows"
+        ],
+        "title": "ErrorGroup"
+      },
+      "ErrorGroupResponse": {
+        "properties": {
+          "group_by": {
+            "type": "string",
+            "title": "Group By"
+          },
+          "overall_mae": {
+            "type": "number",
+            "title": "Overall Mae"
+          },
+          "overall_rmsle": {
+            "type": "number",
+            "title": "Overall Rmsle"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorGroup"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_by",
+          "overall_mae",
+          "overall_rmsle",
+          "data"
+        ],
+        "title": "ErrorGroupResponse"
+      },
+      "FeatureBuildRequest": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureRecordIn"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "records"
+        ],
+        "title": "FeatureBuildRequest"
+      },
+      "FeatureBuildResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "model_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Model Features",
+            "description": "The 20 features the tuned LightGBM model was trained on."
+          },
+          "history_rows_used": {
+            "type": "integer",
+            "title": "History Rows Used"
+          },
+          "history_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Start"
+          },
+          "history_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History End"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureRecordOut"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "model_features",
+          "history_rows_used",
+          "history_start",
+          "history_end",
+          "data"
+        ],
+        "title": "FeatureBuildResponse"
+      },
+      "FeatureCatalogResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureDefinition"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "data"
+        ],
+        "title": "FeatureCatalogResponse"
+      },
+      "FeatureDefinition": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "used_by_final_model": {
+            "type": "boolean",
+            "title": "Used By Final Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "description",
+          "formula",
+          "used_by_final_model"
+        ],
+        "title": "FeatureDefinition"
+      },
+      "FeatureImportanceResponse": {
+        "properties": {
+          "total_gain": {
+            "type": "number",
+            "title": "Total Gain"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureImportanceRow"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_gain",
+          "data"
+        ],
+        "title": "FeatureImportanceResponse"
+      },
+      "FeatureImportanceRow": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "gain_importance": {
+            "type": "number",
+            "title": "Gain Importance"
+          },
+          "split_importance": {
+            "type": "integer",
+            "title": "Split Importance"
+          },
+          "gain_share_pct": {
+            "type": "number",
+            "title": "Gain Share Pct",
+            "description": "Share of total gain across all features."
+          },
+          "cumulative_gain_pct": {
+            "type": "number",
+            "title": "Cumulative Gain Pct"
+          },
+          "used_by_final_model": {
+            "type": "boolean",
+            "title": "Used By Final Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "feature",
+          "gain_importance",
+          "split_importance",
+          "gain_share_pct",
+          "cumulative_gain_pct",
+          "used_by_final_model"
+        ],
+        "title": "FeatureImportanceRow"
+      },
+      "FeatureRecordIn": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Calendar date of the row to score."
+          },
+          "store_nbr": {
+            "type": "integer",
+            "title": "Store Nbr",
+            "description": "Store number, 1-54."
+          },
+          "family": {
+            "type": "string",
+            "title": "Family",
+            "description": "Product family, for example GROCERY I."
+          },
+          "onpromotion": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Onpromotion",
+            "description": "Number of promoted items that day.",
+            "default": 0
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sales",
+            "description": "Real sales, when you have them. Rows with sales become history for later rows in the same request."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Optional id to echo back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "store_nbr",
+          "family"
+        ],
+        "title": "FeatureRecordIn"
+      },
+      "FeatureRecordOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "store_nbr": {
+            "type": "integer",
+            "title": "Store Nbr"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "onpromotion": {
+            "type": "integer",
+            "title": "Onpromotion"
+          },
+          "features": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Features",
+            "description": "Every engineered column for this row, in model order."
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Features with no value, usually short history."
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "store_nbr",
+          "family",
+          "onpromotion",
+          "features"
+        ],
+        "title": "FeatureRecordOut"
+      },
+      "ForecastResponse": {
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Filters"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ForecastSummary"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRow"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filters",
+          "summary",
+          "page",
+          "data"
+        ],
+        "title": "ForecastResponse"
+      },
+      "ForecastRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Row id from the competition test set."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "store_nbr": {
+            "type": "integer",
+            "title": "Store Nbr"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "sales": {
+            "type": "number",
+            "title": "Sales",
+            "description": "Predicted unit sales for that store, family and day."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "store_nbr",
+          "family",
+          "sales"
+        ],
+        "title": "ForecastRow"
+      },
+      "ForecastSummary": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "window": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "total_sales": {
+            "type": "number",
+            "title": "Total Sales",
+            "description": "Sum of predicted sales in the selection."
+          },
+          "average_daily_sales": {
+            "type": "number",
+            "title": "Average Daily Sales",
+            "description": "Total sales divided by the number of days."
+          },
+          "average_per_store_family_day": {
+            "type": "number",
+            "title": "Average Per Store Family Day"
+          },
+          "stores": {
+            "type": "integer",
+            "title": "Stores"
+          },
+          "families": {
+            "type": "integer",
+            "title": "Families"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "window",
+          "total_sales",
+          "average_daily_sales",
+          "average_per_store_family_day",
+          "stores",
+          "families"
+        ],
+        "title": "ForecastSummary"
+      },
+      "GroupBreakdown": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Store number, family name or date, depending on group_by."
+          },
+          "sales": {
+            "type": "number",
+            "title": "Sales"
+          },
+          "share_pct": {
+            "type": "number",
+            "title": "Share Pct",
+            "description": "Share of the selection's total sales."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "sales",
+          "share_pct"
+        ],
+        "title": "GroupBreakdown"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok when every required dataset loaded."
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "project_dir": {
+            "type": "string",
+            "title": "Project Dir",
+            "description": "Folder the API is reading the project files from."
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "title": "Uptime Seconds"
+          },
+          "datasets": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Datasets",
+            "description": "Which files are present on disk."
+          },
+          "missing_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Files"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "project_dir",
+          "uptime_seconds",
+          "datasets",
+          "generated_at"
+        ],
+        "title": "HealthResponse"
+      },
+      "ModelEvaluationResponse": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric",
+            "description": "Metric used to rank the models: RMSLE, lower is better."
+          },
+          "holdout_start": {
+            "type": "string",
+            "title": "Holdout Start"
+          },
+          "holdout_end": {
+            "type": "string",
+            "title": "Holdout End"
+          },
+          "best_model": {
+            "type": "string",
+            "title": "Best Model"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ModelScore"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "holdout_start",
+          "holdout_end",
+          "best_model",
+          "data"
+        ],
+        "title": "ModelEvaluationResponse"
+      },
+      "ModelScore": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "mae": {
+            "type": "number",
+            "title": "Mae"
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse"
+          },
+          "rmsle": {
+            "type": "number",
+            "title": "Rmsle"
+          },
+          "improvement_vs_baseline_pct": {
+            "type": "number",
+            "title": "Improvement Vs Baseline Pct"
+          },
+          "is_best": {
+            "type": "boolean",
+            "title": "Is Best",
+            "description": "True for the model with the lowest RMSLE."
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "mae",
+          "rmse",
+          "rmsle",
+          "improvement_vs_baseline_pct",
+          "is_best"
+        ],
+        "title": "ModelScore"
+      },
+      "OverviewResponse": {
+        "properties": {
+          "project_dir": {
+            "type": "string",
+            "title": "Project Dir"
+          },
+          "forecast_window": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "holdout_window": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "train_window": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "stores": {
+            "type": "integer",
+            "title": "Stores"
+          },
+          "families": {
+            "type": "integer",
+            "title": "Families"
+          },
+          "forecast_rows": {
+            "type": "integer",
+            "title": "Forecast Rows"
+          },
+          "validation_rows": {
+            "type": "integer",
+            "title": "Validation Rows"
+          },
+          "total_forecast_sales": {
+            "type": "number",
+            "title": "Total Forecast Sales"
+          },
+          "holdout_mae": {
+            "type": "number",
+            "title": "Holdout Mae"
+          },
+          "holdout_rmsle": {
+            "type": "number",
+            "title": "Holdout Rmsle"
+          },
+          "best_model": {
+            "type": "string",
+            "title": "Best Model"
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetInfoModel"
+            },
+            "type": "array",
+            "title": "Datasets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_dir",
+          "forecast_window",
+          "holdout_window",
+          "train_window",
+          "stores",
+          "families",
+          "forecast_rows",
+          "validation_rows",
+          "total_forecast_sales",
+          "holdout_mae",
+          "holdout_rmsle",
+          "best_model",
+          "datasets"
+        ],
+        "title": "OverviewResponse"
+      },
+      "PageMeta": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Rows matching the filters, before pagination."
+          },
+          "returned": {
+            "type": "integer",
+            "title": "Returned",
+            "description": "Rows in this response."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "description": "Page size used."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Rows skipped."
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More",
+            "description": "Whether another page exists."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "returned",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "PageMeta"
+      },
+      "StoreModel": {
+        "properties": {
+          "store_nbr": {
+            "type": "integer",
+            "title": "Store Nbr"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "store_type": {
+            "type": "string",
+            "title": "Store Type",
+            "description": "Store type A-E, as in the original data."
+          },
+          "cluster": {
+            "type": "integer",
+            "title": "Cluster"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_nbr",
+          "city",
+          "state",
+          "store_type",
+          "cluster"
+        ],
+        "title": "StoreModel"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValidationResponse": {
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Filters"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ValidationSummary"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationRow"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filters",
+          "summary",
+          "page",
+          "data"
+        ],
+        "title": "ValidationResponse"
+      },
+      "ValidationRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "store_nbr": {
+            "type": "integer",
+            "title": "Store Nbr"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "actual_sales": {
+            "type": "number",
+            "title": "Actual Sales"
+          },
+          "predicted_sales": {
+            "type": "number",
+            "title": "Predicted Sales"
+          },
+          "absolute_error": {
+            "type": "number",
+            "title": "Absolute Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "store_nbr",
+          "family",
+          "actual_sales",
+          "predicted_sales",
+          "absolute_error"
+        ],
+        "title": "ValidationRow"
+      },
+      "ValidationSummary": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "window": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "actual_sales": {
+            "type": "number",
+            "title": "Actual Sales",
+            "description": "Sum of actual sales in the selection."
+          },
+          "predicted_sales": {
+            "type": "number",
+            "title": "Predicted Sales",
+            "description": "Sum of predicted sales in the selection."
+          },
+          "mae": {
+            "type": "number",
+            "title": "Mae",
+            "description": "Mean absolute error of the selection."
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse",
+            "description": "Root mean squared error of the selection."
+          },
+          "rmsle": {
+            "type": "number",
+            "title": "Rmsle",
+            "description": "Root mean squared log error of the selection."
+          },
+          "bias_pct": {
+            "type": "number",
+            "title": "Bias Pct",
+            "description": "(predicted - actual) / actual, in percent. Positive means over-forecasting."
+          },
+          "zero_actual_rows": {
+            "type": "integer",
+            "title": "Zero Actual Rows",
+            "description": "Rows where the real value was zero."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "window",
+          "actual_sales",
+          "predicted_sales",
+          "mae",
+          "rmse",
+          "rmsle",
+          "bias_pct",
+          "zero_actual_rows"
+        ],
+        "title": "ValidationSummary"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Forecast",
+      "description": "The 16-day forward forecast for 16-31 August 2017, filtered and aggregated."
+    },
+    {
+      "name": "Validation",
+      "description": "Actual vs predicted on the holdout, 31 July to 15 August 2017, with metrics recomputed on any filter."
+    },
+    {
+      "name": "Model",
+      "description": "Model comparison, feature importance and data quality checks."
+    },
+    {
+      "name": "Features",
+      "description": "Build the same lag and rolling features the model uses, for new records."
+    },
+    {
+      "name": "Metadata",
+      "description": "What the service is reading: datasets, stores, families and date windows."
+    },
+    {
+      "name": "System",
+      "description": "Health and readiness."
+    }
+  ],
+  "servers": [
+    {
+      "url": "/",
+      "description": "This server"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+relationship b6378f84-f1ff-5334-a573-aa5b26ce8683
+	fromColumn: FactSales.date
+	toColumn: DimDate.Date
+
+relationship 0b1bd45a-539b-5d5b-9189-77341d239467
+	fromColumn: FactSales.store_nbr
+	toColumn: DimStore.store_nbr
+
+relationship aba143bb-f57c-5864-9286-3ed29a00669e
+	fromColumn: FactSales.family
+	toColumn: DimFamily.family
+
+relationship 910ceb6d-6d73-5c52-bf18-ca9418ebcf57
+	fromColumn: FactForecast.date
+	toColumn: DimDate.Date
+
+relationship 627b49f4-962a-508f-bdaa-4b6e3e513ce2
+	fromColumn: FactForecast.store_nbr
+	toColumn: DimStore.store_nbr
+
+relationship 653d6100-da08-537d-8814-6b3f6b7c095f
+	fromColumn: FactForecast.family
+	toColumn: DimFamily.family
+
+relationship 4e3d3116-38a8-590c-91ba-c152d9d19dd6
+	fromColumn: FactValidation.date
+	toColumn: DimDate.Date
+
+relationship 308ceb0c-bcac-5f0c-a448-62e3aa1bee58
+	fromColumn: FactValidation.store_nbr
+	toColumn: DimStore.store_nbr
+
+relationship 6a24aab3-e611-5c48-850c-2143fc500cd1
+	fromColumn: FactValidation.family
+	toColumn: DimFamily.family
+
+relationship a58c506e-2e2a-527e-9ad9-c31554d84ce9
+	fromColumn: FactTransactions.date
+	toColumn: DimDate.Date
+
+relationship f8da9f1f-5a97-5059-8ab2-928cb9c5b32c
+	fromColumn: FactTransactions.store_nbr
+	toColumn: DimStore.store_nbr
+
+relationship 5a136bcf-f3c7-5970-b447-3753752bab47
+	fromColumn: FactOil.date
+	toColumn: DimDate.Date
+
+relationship ba095fdc-072c-5bf4-aa0c-4bc88ebcaf00
+	crossFilteringBehavior: bothDirections
+	fromColumn: Holidays.date
+	toColumn: DimDate.Date
+

@@ -1,0 +1,14 @@
+# Store Sales Dashboard - dark theme, same identity as the FastAPI service.
+[theme]
+base = "dark"
+primaryColor = "#2dd4bf"
+backgroundColor = "#060911"
+secondaryBackgroundColor = "#0b1020"
+textColor = "#eef2ff"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
